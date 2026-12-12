@@ -111,6 +111,8 @@ for doc in memory-format curation; do
 done
 place "$SCRIPT_DIR/check-memory.sh" "$TARGET/.agent-memory-kit/check-memory.sh"
 
+place "$SCRIPT_DIR/check-proposals.py" "$TARGET/.agent-memory-kit/check-proposals.py"
+
 # --- 4. memory dir: scaffold + git init (local-only) -----------------------
 mkdir -p "$MEMORY_DIR"
 place "$SCRIPT_DIR/context-starter/memory/MEMORY.md" "$MEMORY_DIR/MEMORY.md"

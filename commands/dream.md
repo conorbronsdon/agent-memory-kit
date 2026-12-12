@@ -47,17 +47,23 @@ Read `prompts/{curator}.md` in full — it's your role + output schema for the r
 Per the curator's required inputs (rot needs all of these; lint needs only the memory dir plus cheap existence checks, per its prompt):
 - `ls "$MEMORY_DIR"/*.md` and read each `project_*` / `reference_*` (skip `user_`/`feedback_` unless the curator asks).
 - Read `state/*.md` (decisions, blockers, current — whichever exist).
-- Select session logs **by filename date, never by mtime**, and read each:
+- For rot, select session logs by filename date, ignoring modification times.
+  Use the pass date in UTC and the 13 preceding dates. Read the listed files
+  in order. An empty list is valid. Stop if date conversion fails.
+
+  ```bash
+  day=${TS%%T*}
+  for ((i=13; i>=0; i--)); do
+    stamp=$(date -u -d "$day $i days ago" +%F 2>/dev/null ||
+            date -u -j -v-"${i}"d -f "%Y-%m-%d" "$day" +%F) || exit 1
+    if [ -f "sessions/$stamp.md" ]; then printf '%s\n' "sessions/$stamp.md"; fi
+  done
   ```
-  CUT=$(date -u -d '14 days ago' +%F 2>/dev/null || date -u -v-14d +%F)
-  ls sessions/*.md | sed 's|.*/||' | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$' | sort | awk -v c="$CUT.md" '$0 >= c'
-  ```
-  (Why not `find -mtime -14`: a git history rewrite resets mtime on every tracked file, after which it matches the whole directory and silently blows up the input set. Dated filenames sort lexically, so the compare stays exact through any rewrite.)
 - `git log --since="14 days ago" --oneline`.
 
 ## 6. Write `inputs.json`
 
-Record file paths + line counts fed in, so the run is reproducible.
+Record the UTC window, actual selected paths and line counts, and the Git revisions consulted. Treat the result as an input inventory. Later edits can change the contents at those paths.
 
 ## 7. Run the curator
 
@@ -67,6 +73,11 @@ Follow the role + classification logic in the loaded prompt. Walk every target. 
 
 Schema in the curator prompt. Every proposal needs: `id`, `action`, `target`, `reasoning`, `evidence` (array, never empty), `current_excerpt`, `proposed_excerpt`, `confidence`.
 
+Before committing, check the proposed edits against the original files with
+`python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`.
+Without Python 3.9+ perform the manual checks in `.agent-memory-kit/curation.md`.
+Resolve invalid items in the new artifact and recheck before writing the report.
+
 ## 9. Write `REPORT.md`
 
 Header + counts, then findings grouped by confidence, then skipped items. Footer: `Run /dream-apply {TS} to review and apply.`
@@ -74,8 +85,9 @@ Header + counts, then findings grouped by confidence, then skipped items. Footer
 ## 10. Commit the artifact to memory git
 
 ```bash
-git -C "$MEMORY_DIR" add -- ".dreams/$TS/" &&
-git -C "$MEMORY_DIR" commit --only -m "dream($TS): {curator} — N proposals" -- ".dreams/$TS/"
+artifacts=(".dreams/$TS/inputs.json" ".dreams/$TS/proposals.json" ".dreams/$TS/REPORT.md")
+git -C "$MEMORY_DIR" add -- "${artifacts[@]}" &&
+git -C "$MEMORY_DIR" commit --only -m "dream($TS): {curator} — N proposals" -- "${artifacts[@]}"
 ```
 
 ## 11. Surface the result

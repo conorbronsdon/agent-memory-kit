@@ -21,7 +21,15 @@ Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, t
 
 ## 2. Load the artifact
 
-Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm the selected directory is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched. If a target already has pending edits, surface the conflict before applying that proposal.
+Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched. If a target already has pending edits, surface the conflict before applying that proposal.
+
+Set `DREAM_DIR="$DREAMS_ROOT/$TS"`. Before any edits run
+`python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`
+from the context root. Without Python 3.9+ use the manual checks in
+`.agent-memory-kit/curation.md`. Stop on conflicts and preserve the original pass.
+Confirm the evidence actually supports the proposed action. Recheck targets
+immediately before each edit, including after any earlier archive or index change.
+If a previous action already resolved an item, identify it and defer it.
 
 ## 3. Show the report header
 
@@ -36,7 +44,8 @@ a. Print id, action, target, confidence, reasoning, evidence, and the `current` 
 b. Ask via `AskUserQuestion`: **Accept / Reject / Edit then accept / Skip rest**.
    - `high` confidence → order Accept-first.
    - `medium` → order Reject-first (forces a read).
-   - `flag` → order Reject-first; Accept is opt-in only.
+   - `low` → order Reject-first and explain the uncertainty.
+   - For action `flag` at any confidence, offer acknowledgment or deferral only. Record acknowledgment as reviewed. Never edit memory for a flag.
 
 c. On **Accept**:
    - `modify` → Edit `$MEMORY_DIR/{target}`, replacing `current_excerpt` with `proposed_excerpt`.
@@ -94,7 +103,7 @@ c. On **Accept**:
    - `add` → create the new memory file with proposed content, add an index line to `$MEMORY_DIR/MEMORY.md`.
    - `flag` → write nothing (flags only surface).
 
-d. On **Edit then accept**: take the edited text (AskUserQuestion "Other" free-text), apply that.
+d. On **Edit then accept**: show the revised diff and recheck the excerpt before applying the confirmed change. This option applies only to content edits and additions.
 
 e. On **Reject**: skip, log as `rejected`.
 
