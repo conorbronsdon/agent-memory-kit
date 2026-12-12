@@ -6,7 +6,7 @@ allowed-tools: Read, Bash, Write, Glob, Grep
 
 # /dream — memory curator pass
 
-Read-only curator over your memory + recent history. Produces a reviewable proposal artifact. It never edits memory directly — that's `/dream-apply`. Background: `docs/curation.md`.
+Read-only curator over your memory + recent history. Produces a reviewable proposal artifact. It never edits memory directly — that's `/dream-apply`. Background: `.agent-memory-kit/curation.md`.
 
 ## Usage
 
@@ -25,13 +25,18 @@ If `$ARGUMENTS` is empty or `rot`, use rot. Otherwise check `prompts/{name}.md` 
 
 In order: `$AGENT_MEMORY_DIR` → `./memory` if it exists → Claude Code per-project path `~/.claude/projects/<encoded-cwd>/memory` (cwd with `:` `\` `/` replaced by `-`). Call it `$MEMORY_DIR`.
 
+Confirm the resolved directory is the root of its own local Git checkout before writing. Treat every `memory/` path in curator prompts as relative to this store. Use the guides installed in `.agent-memory-kit/` for references to the kit's docs.
+
 ## 3. Timestamp + artifact dir
 
 ```bash
 TS=$(date -u +%Y-%m-%dT%H-%M-%SZ)
 DREAM_DIR="$MEMORY_DIR/.dreams/$TS"
-mkdir -p "$DREAM_DIR"
+mkdir -p "$MEMORY_DIR/.dreams"
+mkdir "$DREAM_DIR"
 ```
+
+Stop on a directory collision or any creation error. Never replace a previous pass.
 
 ## 4. Load the curator prompt
 
@@ -40,7 +45,7 @@ Read `prompts/{curator}.md` in full — it's your role + output schema for the r
 ## 5. Gather inputs (read-only)
 
 Per the curator's required inputs (rot needs all of these; lint needs only the memory dir plus cheap existence checks, per its prompt):
-- `ls $MEMORY_DIR/*.md` and read each `project_*` / `reference_*` (skip `user_`/`feedback_` unless the curator asks).
+- `ls "$MEMORY_DIR"/*.md` and read each `project_*` / `reference_*` (skip `user_`/`feedback_` unless the curator asks).
 - Read `state/*.md` (decisions, blockers, current — whichever exist).
 - Select session logs **by filename date, never by mtime**, and read each:
   ```
@@ -69,7 +74,8 @@ Header + counts, then findings grouped by confidence, then skipped items. Footer
 ## 10. Commit the artifact to memory git
 
 ```bash
-cd "$MEMORY_DIR" && git add ".dreams/$TS/" && git commit -m "dream($TS): {curator} — N proposals"
+git -C "$MEMORY_DIR" add -- ".dreams/$TS/" &&
+git -C "$MEMORY_DIR" commit --only -m "dream($TS): {curator} — N proposals" -- ".dreams/$TS/"
 ```
 
 ## 11. Surface the result

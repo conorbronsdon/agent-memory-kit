@@ -104,14 +104,14 @@ RELMEM_RUN=$(CDPATH= cd -- "$TMP_ROOT/relmem/run dir" && pwd)
 ( cd "$RELMEM_RUN" && git_env "$TMP_ROOT/relmem/gitconfig" sh "$ROOT/init.sh" --path "$TMP_ROOT/relmem/my context" --memory-dir mem ) >"$TMP_ROOT/relmem/output"
 test -f "$RELMEM_RUN/mem/MEMORY.md" || fail "relative --memory-dir did not resolve against the invoking directory"
 assert_eq "$(grep -c 'export AGENT_MEMORY_DIR=' "$TMP_ROOT/relmem/output")" "1" "relative --memory-dir export line count"
-assert_eq "$(sed -n 's/^  2\. If memory lives outside this repo, export AGENT_MEMORY_DIR=//p' "$TMP_ROOT/relmem/output")" "$RELMEM_RUN/mem" "relative --memory-dir printed a non-absolute export"
+assert_eq "$(sed -n 's/^  2\. If memory lives outside this repo, export AGENT_MEMORY_DIR=//p' "$TMP_ROOT/relmem/output")" "'$RELMEM_RUN/mem'" "relative --memory-dir printed a non-absolute export"
 assert_eq "$(sed -n 's/^Memory dir: \(.*\)  (keep it local.*/\1/p' "$TMP_ROOT/relmem/output")" "$RELMEM_RUN/mem" "relative --memory-dir summary path"
 echo "ok - relative --memory-dir is printed as an absolute path"
 
 mkdir -p "$TMP_ROOT/absmem"; configure_identity "$TMP_ROOT/absmem"
 ABSMEM="$(CDPATH= cd -- "$TMP_ROOT/absmem" && pwd)/memory store"
 git_env "$TMP_ROOT/absmem/gitconfig" sh "$ROOT/init.sh" --path "$TMP_ROOT/absmem/context" --memory-dir "$ABSMEM" >"$TMP_ROOT/absmem/output"
-assert_eq "$(sed -n 's/^  2\. If memory lives outside this repo, export AGENT_MEMORY_DIR=//p' "$TMP_ROOT/absmem/output")" "$ABSMEM" "absolute --memory-dir export changed"
+assert_eq "$(sed -n 's/^  2\. If memory lives outside this repo, export AGENT_MEMORY_DIR=//p' "$TMP_ROOT/absmem/output")" "'$ABSMEM'" "absolute --memory-dir export changed"
 test "$(git_env "$TMP_ROOT/absmem/gitconfig" git -C "$ABSMEM" rev-list --count HEAD)" = 1 || fail "absolute --memory-dir was not seeded"
 echo "ok - absolute --memory-dir is printed unchanged"
 
@@ -144,3 +144,31 @@ git_env "$TMP_ROOT/keephook/gitconfig" sh "$ROOT/init.sh" --path "$TMP_ROOT/keep
 grep -q '# custom user hook' "$TMP_ROOT/keephook/context/memory/.git/hooks/pre-push" || fail "init.sh overwrote a pre-existing pre-push hook"
 grep -q 'skip (exists): memory/.git/hooks/pre-push' "$TMP_ROOT/keephook/output" || fail "init.sh did not report skipping existing pre-push hook"
 echo "ok - pre-existing user pre-push hook is preserved"
+
+for name in curation.md memory-format.md check-memory.sh; do
+  test -f "$TMP_ROOT/success/context/.agent-memory-kit/$name" || fail "missing command dependency $name"
+done
+echo "ok - command references and budget checker installed"
+
+for mode in missing empty invalid option; do
+  case "$mode" in
+    missing) set -- --memory-dir ;;
+    empty) set -- --memory-dir "" ;;
+    invalid) set -- --commands regional ;;
+    option) set -- --commands --force ;;
+  esac
+  code=0
+  sh "$ROOT/init.sh" --path "$TMP_ROOT/bad-target" "$@" >/dev/null 2>&1 || code=$?
+  assert_eq "$code" 2 "invalid arguments ($mode) did not give usage error"
+  test ! -e "$TMP_ROOT/bad-target" || fail "invalid flags wrote the target"
+done
+echo "ok - invalid arguments fail before scaffolding"
+
+mkdir -p "$TMP_ROOT/quoted"; configure_identity "$TMP_ROOT/quoted"
+quoted="$TMP_ROOT/quoted/Kit's memory dir"
+git_env "$TMP_ROOT/quoted/gitconfig" sh "$ROOT/init.sh" --path "$TMP_ROOT/quoted/context" --memory-dir "$quoted" >"$TMP_ROOT/quoted/output"
+line=$(sed -n 's/^  2\. If memory lives outside this repo, //p' "$TMP_ROOT/quoted/output")
+value=$(sh -c "$line"'
+printf "%s" "$AGENT_MEMORY_DIR"')
+assert_eq "$value" "$quoted" "printed export did not preserve a quoted path"
+echo "ok - copyable export preserves spaces and apostrophes"

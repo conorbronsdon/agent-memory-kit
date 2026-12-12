@@ -26,8 +26,11 @@ Flag any context or state files modified since the last session — these may ho
 
 - `CONTEXT.md` — who the user is + routing rules.
 - `state/current.md` — active priorities, open threads, recent context.
-- `memory/MEMORY.md` — the memory index (one line per durable fact). Pull a detail file only if a line looks relevant to today.
+- Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with each colon, slash and backslash in the absolute path replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store.
+- `$MEMORY_DIR/MEMORY.md` — the memory index (one line per durable fact). Pull a detail file only if a line looks relevant to today.
 - `sessions/{TODAY}.md` if it exists (resuming today), else the most recent `sessions/*.md` for continuity.
+
+From the context root run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` when installed. Flag a potential cutoff in the briefing and give its line number. The 100-line target is advisory. Only the automatic loader has the simulated hard limits. A manual file read can still see the tail.
 
 ## 4. State freshness
 

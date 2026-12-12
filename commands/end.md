@@ -93,11 +93,13 @@ MEMORY PROPOSALS:
 (Reply "save" to apply, or skip)
 ```
 
-On "save," follow `docs/memory-format.md`: write the detail file, add a one-line index entry to `memory/MEMORY.md`, check the index against its line budget. If nothing qualifies, skip silently.
+Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with each colon, slash and backslash in the absolute path replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store.
+
+On "save" follow `.agent-memory-kit/memory-format.md`. Check for an existing detail file before adding a one-line index entry in `$MEMORY_DIR/MEMORY.md`. From the context root run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` after changes. Report a cutoff and propose a shorter hook or consolidation. Preserve facts until a change is approved. If nothing qualifies, skip silently.
 
 ## 6. Quick drift check (only if sessions run in parallel)
 
-If you ever run two agent sessions against the same context at once, a memory write from one can clobber the other's. Catch it cheaply: `git log --oneline --all --since="6 hours ago"`.
+If you ever run two agent sessions against the same context at once, a memory write from one can clobber the other's. Check the context history with `git log --oneline --all --since="6 hours ago"` and the separate memory history with `git -C "$MEMORY_DIR" log --oneline --all --since="6 hours ago"`.
 
 - If a parallel commit touched a file this session also edited (especially anything under `memory/` or `state/`), flag the possible conflict and wait for the user before fixing anything: "Parallel session also edited {file}, check for conflicts."
 - No parallel commits, or you only run one session at a time? Skip silently, don't mention this step.
@@ -106,10 +108,10 @@ This is a fast spot-check, not a full reconcile. It exists because memory is the
 
 ## 7. Git safety check (do not skip)
 
-Run `git status` and `git log @{u}..HEAD --oneline 2>/dev/null`.
+For the context repository only, run `git status` and `git log @{u}..HEAD --oneline 2>/dev/null`.
 
 - **Uncommitted changes:** show the list, ask before committing. Never stage credentials or `.env`.
-- **Unpushed commits:** show how many, ask to push.
+- **Unpushed context commits:** show how many, ask to push. Never push the memory repository.
 - **Clean and pushed:** skip silently.
 
 If the user declines to commit, note it under Open Threads in the session log.

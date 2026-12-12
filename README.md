@@ -102,6 +102,9 @@ agent-memory-kit: scaffolding into /home/you/my-context
   commands installed to: /home/you/my-context/.claude/commands
   wrote: prompts/rot.md
   wrote: prompts/lint.md
+  wrote: .agent-memory-kit/memory-format.md
+  wrote: .agent-memory-kit/curation.md
+  wrote: .agent-memory-kit/check-memory.sh
   wrote: memory/MEMORY.md
   wrote: memory/ARCHIVE.md
   wrote: memory/archive/.gitkeep
@@ -110,7 +113,7 @@ agent-memory-kit: scaffolding into /home/you/my-context
 
 Done. Next:
   1. Fill in CONTEXT.md (who you are + routing) and state/current.md.
-  2. If memory lives outside this repo, export AGENT_MEMORY_DIR=/home/you/my-context/memory
+  2. If memory lives outside this repo, export AGENT_MEMORY_DIR='/home/you/my-context/memory'
   3. Open your agent here and run /start. Close with /end. Curate with /dream.
 
 Try it now: run /dream against the seeded memory to see an empty-but-valid pass.
@@ -132,7 +135,8 @@ Manual install, if you'd rather wire it yourself:
 1. Copy `commands/*.md` into your project's `.claude/commands/` (or `~/.claude/commands/` for global).
 2. Copy `prompts/*.md` (the curator prompts) into the project root's `prompts/` (where `/dream` reads them).
 3. Scaffold your context from `context-starter/` (see [Quickstart](#quickstart)).
-4. Point the kit at a memory directory (see [Memory directory resolution](#memory-directory-resolution)).
+4. Copy `docs/memory-format.md`, `docs/curation.md` and `check-memory.sh` into `.agent-memory-kit/` in the context root.
+5. Point the kit at a memory directory (see [Memory directory resolution](#memory-directory-resolution)).
 
 Portable beyond Claude Code: the commands are plain markdown instruction files. Any agent runner that can execute a prompt-as-procedure can run them.
 
@@ -146,7 +150,7 @@ your-context-repo/
 ├── sessions/
 │   └── YYYY-MM-DD.md        # append-only episodic log, written by /end
 └── memory/                 # durable, cross-session facts (its own git repo)
-    ├── MEMORY.md           # the index, loaded every session (cap ~100 lines)
+    ├── MEMORY.md           # the index, loaded every session (target 100 lines)
     ├── ARCHIVE.md          # tombstone rows for retired memories
     ├── {topic}.md          # live detail files, loaded on demand
     └── archive/            # retired files, stamped `archived: YYYY-MM-DD`
@@ -160,9 +164,22 @@ cd memory && git init && git add -A && git commit -m "seed memory"
 
 The tree above shows `ARCHIVE.md` and `archive/`, but `context-starter/` does not include them. `/dream-apply` creates `archive/` and appends the first row to `ARCHIVE.md` the first time it retires a memory, so neither is needed up front.
 
+## Check the memory index
+
+From the installed context root, run `sh .agent-memory-kit/check-memory.sh`.
+Optionally pass a memory directory as the first argument to override discovery.
+The checker prints counts and the first affected line without printing private
+text. It returns 0 within the automatic load limits, 1 for a possible cutoff
+and 2 for a missing index or invalid invocation.
+
+The kit recommends 100 lines. The Claude Code auto-memory estimate uses
+200 lines or 25,000 on-disk bytes, whichever binds first. This conservative
+estimate counts both bytes of a CRLF newline. Other runners may read the
+whole file explicitly.
+
 ## Memory directory resolution
 
-The dream commands resolve the memory dir in this order:
+The session and dream commands resolve the memory dir in this order:
 
 1. `$AGENT_MEMORY_DIR` if set
 2. `./memory/` if it exists in the repo

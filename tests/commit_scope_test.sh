@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Exercise the commands users actually see with unrelated staged changes.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+base=$(mktemp -d)
+trap 'rm -rf "$base"' EXIT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+MEMORY_DIR="$base/memory store"
+git init -q "$MEMORY_DIR"
+git -C "$MEMORY_DIR" config user.name "Fixture"
+git -C "$MEMORY_DIR" config user.email fixture@example.invalid
+TS=2026-01-01T00-00-00Z
+mkdir -p "$MEMORY_DIR/.dreams/$TS" "$MEMORY_DIR/archive"
+printf 'example\n' > "$MEMORY_DIR/detail.md"
+git -C "$MEMORY_DIR" add detail.md
+git -C "$MEMORY_DIR" commit -qm seed
+printf 'unrelated\n' > "$MEMORY_DIR/unrelated.md"
+git -C "$MEMORY_DIR" add unrelated.md
+printf 'report\n' > "$MEMORY_DIR/.dreams/$TS/REPORT.md"
+
+# Copy just the fenced commit instructions into a temporary Bash file.
+extract() {
+  awk '/^## [0-9]+\. Commit / {section=1}
+       section && /^```bash$/ {code=1; next}
+       code && /^```$/ {exit}
+       code {print}' "$root/commands/$1.md" > "$base/commit.sh"
+  test -s "$base/commit.sh"
+}
+
+extract dream
+source "$base/commit.sh"
+test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
+test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = ".dreams/$TS/REPORT.md"
+
+git -C "$MEMORY_DIR" mv detail.md archive/detail.md
+printf '{}\n' > "$MEMORY_DIR/.dreams/$TS/applied.json"
+to_stage=("archive/detail.md" ".dreams/$TS/applied.json")
+paths=("detail.md" "${to_stage[@]}")
+extract dream-apply
+source "$base/commit.sh"
+test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
+git -C "$MEMORY_DIR" cat-file -e HEAD:archive/detail.md
+git -C "$MEMORY_DIR" cat-file -e "HEAD:.dreams/$TS/applied.json"
+if git -C "$MEMORY_DIR" cat-file -e HEAD:detail.md 2>/dev/null; then exit 1; fi
+echo "ok - dream and apply commit only the intended paths"
