@@ -34,6 +34,13 @@ FORCE=0
 # --- args ------------------------------------------------------------------
 while [ $# -gt 0 ]; do
   case "$1" in
+    --path|--memory-dir|--commands)
+      if [ "$#" -lt 2 ] || [ -z "$2" ] || [ "${2#--}" != "$2" ]; then
+        echo "init.sh: $1 requires a value" >&2
+        exit 2
+      fi ;;
+  esac
+  case "$1" in
     --path)        TARGET="$2"; shift 2 ;;
     --memory-dir)  MEMORY_DIR="$2"; shift 2 ;;
     --commands)    COMMANDS_SCOPE="$2"; shift 2 ;;
@@ -46,6 +53,11 @@ while [ $# -gt 0 ]; do
       exit 2 ;;
   esac
 done
+
+case "$COMMANDS_SCOPE" in
+  local|global) ;;
+  *) echo "init.sh: --commands must be local or global" >&2; exit 2 ;;
+esac
 
 mkdir -p "$TARGET"
 TARGET=$(CDPATH= cd -- "$TARGET" && pwd)
@@ -92,6 +104,12 @@ echo "  commands installed to: $CMD_DIR"
 for p in rot lint; do
   place "$SCRIPT_DIR/prompts/$p.md" "$TARGET/prompts/$p.md"
 done
+
+# Keep command references and the read-only checker beside the context.
+for doc in memory-format curation; do
+  place "$SCRIPT_DIR/docs/$doc.md" "$TARGET/.agent-memory-kit/$doc.md"
+done
+place "$SCRIPT_DIR/check-memory.sh" "$TARGET/.agent-memory-kit/check-memory.sh"
 
 # --- 4. memory dir: scaffold + git init (local-only) -----------------------
 mkdir -p "$MEMORY_DIR"
@@ -176,11 +194,12 @@ if ( cd "$MEMORY_DIR" && git remote 2>/dev/null | grep -q . ); then
 fi
 
 # --- next steps ------------------------------------------------------------
+quoted_dir=$(printf '%s' "$MEMORY_DIR" | sed "s/'/'\\\\''/g")
 cat <<EOF
 
 Done. Next:
   1. Fill in CONTEXT.md (who you are + routing) and state/current.md.
-  2. If memory lives outside this repo, export AGENT_MEMORY_DIR=$MEMORY_DIR
+  2. If memory lives outside this repo, export AGENT_MEMORY_DIR='$quoted_dir'
   3. Open your agent here and run /start. Close with /end. Curate with /dream.
 
 Try it now: run /dream against the seeded memory to see an empty-but-valid pass.

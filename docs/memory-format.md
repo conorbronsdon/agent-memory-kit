@@ -6,14 +6,14 @@ One fact per file. A small index loads every session; detail files load on deman
 
 ```
 memory/
-├── MEMORY.md          # index — one line per memory, loaded EVERY session. Cap ~100 lines.
+├── MEMORY.md          # index — one line per memory, loaded EVERY session. Target 100 lines.
 ├── ARCHIVE.md         # tombstone rows, one per retired memory
 ├── {slug}.md          # one LIVE detail file per fact, loaded on demand
 └── archive/
     └── {slug}.md      # retired files, each stamped `archived: YYYY-MM-DD`
 ```
 
-`MEMORY.md` is the only file loaded into every conversation, so it has a hard line budget (default ~100 lines). When it approaches the cap, consolidate or archive. Detail files are exempt — they're pulled only when relevant.
+`MEMORY.md` is the only file loaded into every conversation, so the kit targets 100 lines for easy scanning. Claude Code auto memory loads the first 200 lines or 25,000 bytes, whichever comes first. The checker uses the decimal interpretation of 25 KB and counts on-disk bytes including CRLF. Explicit reads by other agents may have different limits. Run `sh .agent-memory-kit/check-memory.sh` in the installed context. If a cutoff is likely, shorten the index or propose consolidation before archiving anything. Detail files are exempt — they're pulled only when relevant.
 
 The `MEMORY.md` index holds **one line per memory**, never memory content:
 

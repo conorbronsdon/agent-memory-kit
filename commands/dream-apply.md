@@ -6,7 +6,7 @@ allowed-tools: Read, Write, Edit, Bash, AskUserQuestion
 
 # /dream-apply — review + apply a curator pass
 
-Background: `docs/curation.md`. Nothing is auto-applied — every proposal goes through review.
+Background: `.agent-memory-kit/curation.md`. Nothing is auto-applied — every proposal goes through review.
 
 ## Usage
 
@@ -17,11 +17,11 @@ Background: `docs/curation.md`. Nothing is auto-applied — every proposal goes 
 
 ## 1. Resolve the dream dir
 
-Resolve `$MEMORY_DIR` (same order as `/dream`). `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir doesn't exist, list available dreams and stop.
+Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with each colon, slash and backslash in the absolute path replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store. `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir does not exist, list available dreams and stop. Set `TS` to the selected directory name, including when the argument was `latest`.
 
 ## 2. Load the artifact
 
-Read `proposals.json` and `REPORT.md`. If either is missing, stop with an error.
+Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm the selected directory is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched. If a target already has pending edits, surface the conflict before applying that proposal.
 
 ## 3. Show the report header
 
@@ -39,7 +39,7 @@ b. Ask via `AskUserQuestion`: **Accept / Reject / Edit then accept / Skip rest**
    - `flag` → order Reject-first; Accept is opt-in only.
 
 c. On **Accept**:
-   - `modify` → Edit `memory/{target}`, replacing `current_excerpt` with `proposed_excerpt`.
+   - `modify` → Edit `$MEMORY_DIR/{target}`, replacing `current_excerpt` with `proposed_excerpt`.
    - `archive` → all five steps. An archive that stops early leaves the file reading as live:
      1. **Decide from the filesystem first, then the row.** Run all three, before anything else:
         ```sh
@@ -75,7 +75,7 @@ c. On **Accept**:
 
         > Why location decides and not the stamp: a row-only hit used to mean "already retired, stop," and the resume clause required the file to already carry `^archived:`. That covered a crash between steps 3 and 4 but **not** one between 2 and 3 — precisely the half-finished archive lint check 1 is defined to detect ("listed in `ARCHIVE.md`, still in the memory root, **with no `archived:` stamp**"). So the kit described a defect its own apply step then refused to repair.
 
-     2. Append `| {today} | [{target}](archive/{target}) | {one-line reason} |` to `memory/ARCHIVE.md`.
+     2. Append `| {today} | [{target}](archive/{target}) | {one-line reason} |` to `$MEMORY_DIR/ARCHIVE.md`.
      3. **Stamp it**: add `archived: {today}` as the last line of the file's frontmatter. This is what stops a later session reading it as live.
      4. **Move it.** `git mv` does not create the destination, and the memory dir is its own git repo — so both, from inside it:
         ```sh
@@ -88,10 +88,10 @@ c. On **Accept**:
         - Inbound, live files **except `MEMORY.md`** (step 5 owns that line): `]({slug}.md)` → `](archive/{slug}.md)`, `[[{slug}]]` → `[{slug}](archive/{slug}.md)`. Grep for the slug.
         - Outbound, inside the moved file: `](x.md)` → `](../x.md)` for live targets; `](archive/x.md)` → `](x.md)` for already-retired ones.
         - Leave unresolved `[[links]]` alone — those are deliberate placeholders.
-     5. Drop the index line from `memory/MEMORY.md` — unless the reference is a sub-link inside another entry, where it just needs the `archive/` prefix. An archived file cited as evidence for a live rule is a legitimate link.
+     5. Drop the index line from `$MEMORY_DIR/MEMORY.md` — unless the reference is a sub-link inside another entry, where it just needs the `archive/` prefix. An archived file cited as evidence for a live rule is a legitimate link.
 
      Never `rm` an archived file: it stays readable under `archive/` for on-demand recall.
-   - `add` → create the new memory file with proposed content, add an index line to `memory/MEMORY.md`.
+   - `add` → create the new memory file with proposed content, add an index line to `$MEMORY_DIR/MEMORY.md`.
    - `flag` → write nothing (flags only surface).
 
 d. On **Edit then accept**: take the edited text (AskUserQuestion "Other" free-text), apply that.
@@ -108,8 +108,12 @@ f. On **Skip rest**: break, log remaining as `deferred`.
 
 ## 6. Commit to memory git
 
+If the index changed, run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` from the context root and report any cutoff. Recheck HEAD and changed paths against the starting state. Stop on conflicting edits. Set the Bash array `paths` to the reviewed memory-relative paths, including both sides of every move, each accepted link edit and `.dreams/$TS/applied.json`. Verify the diff before committing. Create a second array `to_stage` from `paths` excluding already staged removals from `git mv`. Include the receipt in both arrays. Report success only if the commit succeeds.
+
 ```bash
-cd "$MEMORY_DIR" && git add -A && git commit -m "dream-apply({TS}): N accepted / M rejected / K deferred"
+git -C "$MEMORY_DIR" add -- "${to_stage[@]}" &&
+git -C "$MEMORY_DIR" commit --only -m "dream-apply($TS): N accepted / M rejected / K deferred" -- "${paths[@]}" &&
+git -C "$MEMORY_DIR" rev-parse HEAD
 ```
 
 Commit `applied.json` even if nothing was accepted, so the audit trail is complete.
@@ -121,7 +125,7 @@ Dream apply complete: {TS}
 Accepted: N   Rejected: M   Edited: K   Deferred: L
 Memory git HEAD: {short-sha}   Files changed: {count}
 
-Revert this pass: cd "{MEMORY_DIR}" && git revert HEAD
+To revert this pass after review, use git -C "{MEMORY_DIR}" revert {recorded-commit-sha}
 ```
 
 ## Safety
