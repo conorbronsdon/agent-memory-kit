@@ -105,6 +105,7 @@ agent-memory-kit: scaffolding into /home/you/my-context
   wrote: .agent-memory-kit/memory-format.md
   wrote: .agent-memory-kit/curation.md
   wrote: .agent-memory-kit/check-memory.sh
+  wrote: .agent-memory-kit/check-proposals.py
   wrote: memory/MEMORY.md
   wrote: memory/ARCHIVE.md
   wrote: memory/archive/.gitkeep
@@ -139,6 +140,20 @@ Manual install, if you'd rather wire it yourself:
 5. Point the kit at a memory directory (see [Memory directory resolution](#memory-directory-resolution)).
 
 Portable beyond Claude Code: the commands are plain markdown instruction files. Any agent runner that can execute a prompt-as-procedure can run them.
+
+## Check a proposed edit before review
+
+With Python 3.9+ you can check the fictional lint pass from the kit root.
+
+```bash
+python3 check-proposals.py examples/lint-pass/proposals.json --memory-dir examples/lint-pass/memory
+```
+
+This checks 15 proposals against their original files, including a deletion,
+a resumed archive and flags that make no edits. Omit `--memory-dir` to check
+structure alone. The [review guide](docs/curation.md#checking-a-pass) covers
+limitations. The helper runs offline, prints no excerpts and writes nothing.
+Installation and manual review still work without Python.
 
 ## Quickstart
 

@@ -20,6 +20,8 @@ jobs:
         run: sh tests/budget_test.sh
       - name: Exercise the curator commit commands
         run: bash tests/commit_scope_test.sh
+      - name: Check proposal examples and edit conflicts
+        run: python3 -B -m unittest discover -s tests -v
       - name: Test installer
         run: sh tests/init_test.sh
       - name: Check workflow pins and permissions

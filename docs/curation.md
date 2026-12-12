@@ -53,6 +53,25 @@ Actions:
 - `add` — new memory candidate (pattern curator); requires the pattern appear in 3+ sessions.
 - `flag` — rot/contradiction suspected but ambiguous; surface to a human, never auto-resolve.
 
+## Checking a pass
+
+Use `python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`
+from the context root before committing a new pass and before reviewing it.
+If Python 3.9+ is unavailable, check the same rules manually.
+
+- Check unique IDs, reasoning, nonblank evidence and confidence. Lint also names its check.
+- Use a single root Markdown filename. For a modification, include an exact,
+  unique existing excerpt. An empty replacement deletes it. Combine overlapping
+  changes into one proposal before review.
+- An addition needs an unused filename and new content. A retirement needs a
+  live file, an unused destination and two distinct evidence entries. Confirm
+  independence yourself. A flag never authorizes an edit.
+- The checker reports item numbers only. A failed check calls for a corrected
+  pass or manual conflict review. Preserve historical artifacts. Success does
+  not validate claims, inspect Git status, or replace human review. Recheck
+  excerpts immediately before each edit because earlier decisions can affect
+  later items, especially index changes during an archive.
+
 ## Curator catalog (build order)
 
 Build in order of false-positive cost — cheapest-to-dismiss first.

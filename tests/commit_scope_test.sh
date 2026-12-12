@@ -27,10 +27,13 @@ extract() {
   test -s "$base/commit.sh"
 }
 
+for file in inputs.json proposals.json scratch.md; do
+  printf '{}\n' > "$MEMORY_DIR/.dreams/$TS/$file"
+done
 extract dream
 source "$base/commit.sh"
 test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
-test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = ".dreams/$TS/REPORT.md"
+test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = "$(printf '%s\n' ".dreams/$TS/"{REPORT.md,inputs.json,proposals.json})"
 
 git -C "$MEMORY_DIR" mv detail.md archive/detail.md
 printf '{}\n' > "$MEMORY_DIR/.dreams/$TS/applied.json"
@@ -43,3 +46,18 @@ git -C "$MEMORY_DIR" cat-file -e HEAD:archive/detail.md
 git -C "$MEMORY_DIR" cat-file -e "HEAD:.dreams/$TS/applied.json"
 if git -C "$MEMORY_DIR" cat-file -e HEAD:detail.md 2>/dev/null; then exit 1; fi
 echo "ok - dream and apply commit only the intended paths"
+
+# Exercise the exact session selector, anchored across leap day.
+cd "$base"
+awk '/^  ```bash$/ {code=1; next}
+     code && /^  ```$/ {exit}
+     code {print}' "$root/commands/dream.md" > session-window.sh
+test -s session-window.sh
+TS=2024-03-01T00-00-00Z
+test -z "$(source session-window.sh)"
+mkdir sessions
+touch sessions/{2024-02-16,2024-02-17,2024-02-29,2024-02-30,2024-03-01,2024-03-02,other}.md
+source session-window.sh > actual
+printf '%s\n' sessions/{2024-02-17,2024-02-29,2024-03-01}.md > expected
+diff -u expected actual
+echo "ok - exactly fourteen UTC dates, no future, impossible or out-of-window filenames"

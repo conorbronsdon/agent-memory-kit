@@ -145,7 +145,7 @@ grep -q '# custom user hook' "$TMP_ROOT/keephook/context/memory/.git/hooks/pre-p
 grep -q 'skip (exists): memory/.git/hooks/pre-push' "$TMP_ROOT/keephook/output" || fail "init.sh did not report skipping existing pre-push hook"
 echo "ok - pre-existing user pre-push hook is preserved"
 
-for name in curation.md memory-format.md check-memory.sh; do
+for name in curation.md memory-format.md check-memory.sh check-proposals.py; do
   test -f "$TMP_ROOT/success/context/.agent-memory-kit/$name" || fail "missing command dependency $name"
 done
 echo "ok - command references and budget checker installed"
