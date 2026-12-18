@@ -41,7 +41,11 @@ check 0 "6 bytes"
 mv memory local
 HOME="$tmp/home"
 export HOME
-encoded=$(pwd | tr ':/\\' '-')
+encoded=$({ pwd -W 2>/dev/null || pwd; } | tr ':/\\' '-')
+# Under Git Bash the store must use the drive-letter form (C--Users-...).
+if pwd -W >/dev/null 2>&1; then
+  case $encoded in [A-Za-z]--*) ;; *) echo "bad Windows encoding: $encoded" >&2; exit 1 ;; esac
+fi
 mkdir -p "$HOME/.claude/projects/$encoded/memory"
 printf 'automatic\n' > "$HOME/.claude/projects/$encoded/memory/MEMORY.md"
 check 0 "10 bytes"

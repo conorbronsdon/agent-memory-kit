@@ -9,7 +9,9 @@ case "$#" in
     elif [ -d ./memory ]; then
       dir=./memory
     else
-      encoded=$(pwd | tr ':/\\' '-')
+      # Git Bash/MSYS pwd prints /c/..., but Claude Code encodes C:\...;
+      # pwd -W gives the Windows form there and fails harmlessly elsewhere.
+      encoded=$({ pwd -W 2>/dev/null || pwd; } | tr ':/\\' '-')
       dir="$HOME/.claude/projects/$encoded/memory"
     fi ;;
   1) dir=${1:?memory directory cannot be empty} ;;
