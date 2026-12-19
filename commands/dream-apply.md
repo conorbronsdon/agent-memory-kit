@@ -17,7 +17,7 @@ Background: `.agent-memory-kit/curation.md`. Nothing is auto-applied — every p
 
 ## 1. Resolve the dream dir
 
-Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with each colon, slash and backslash in the absolute path replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store. `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir does not exist, list available dreams and stop. Set `TS` to the selected directory name, including when the argument was `latest`.
+Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with every character of the absolute path other than an ASCII letter or digit (colons, slashes, backslashes, spaces, periods and so on) replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store. `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir does not exist, list available dreams and stop. Set `TS` to the selected directory name, including when the argument was `latest`.
 
 ## 2. Load the artifact
 

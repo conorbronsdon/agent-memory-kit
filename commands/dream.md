@@ -23,7 +23,7 @@ If `$ARGUMENTS` is empty or `rot`, use rot. Otherwise check `prompts/{name}.md` 
 
 ## 2. Resolve the memory dir
 
-In order: `$AGENT_MEMORY_DIR` → `./memory` if it exists → Claude Code per-project path `~/.claude/projects/<encoded-cwd>/memory` (cwd with `:` `\` `/` replaced by `-`). Call it `$MEMORY_DIR`.
+In order: `$AGENT_MEMORY_DIR` → `./memory` if it exists → Claude Code per-project path `~/.claude/projects/<encoded-cwd>/memory` (cwd with every character other than an ASCII letter or digit replaced by `-`). Call it `$MEMORY_DIR`.
 
 Confirm the resolved directory is the root of its own local Git checkout before writing. Treat every `memory/` path in curator prompts as relative to this store. Use the guides installed in `.agent-memory-kit/` for references to the kit's docs.
 
