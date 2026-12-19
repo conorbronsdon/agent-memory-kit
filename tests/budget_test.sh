@@ -41,7 +41,16 @@ check 0 "6 bytes"
 mv memory local
 HOME="$tmp/home"
 export HOME
-encoded=$({ pwd -W 2>/dev/null || pwd; } | tr ':/\\' '-')
+# A project path with a space, a period and an underscore: Claude Code turns
+# each into '-', so the store name must end in the fixed suffix below.
+mkdir "My Project.v2_x"
+cd "My Project.v2_x"
+encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^A-Za-z0-9]/-/g')
+case $encoded in
+  *-My-Project-v2-x) ;;
+  *) echo "bad store name: $encoded" >&2; exit 1 ;;
+esac
+case $encoded in *[!A-Za-z0-9-]*) echo "unencoded character: $encoded" >&2; exit 1 ;; esac
 # Under Git Bash the store must use the drive-letter form (C--Users-...).
 if pwd -W >/dev/null 2>&1; then
   case $encoded in [A-Za-z]--*) ;; *) echo "bad Windows encoding: $encoded" >&2; exit 1 ;; esac
