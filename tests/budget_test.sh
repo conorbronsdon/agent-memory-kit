@@ -45,7 +45,7 @@ export HOME
 # each into '-', so the store name must end in the fixed suffix below.
 mkdir "My Project.v2_x"
 cd "My Project.v2_x"
-encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^A-Za-z0-9]/-/g')
+encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]/-/g')
 case $encoded in
   *-My-Project-v2-x) ;;
   *) echo "bad store name: $encoded" >&2; exit 1 ;;

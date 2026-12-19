@@ -10,10 +10,11 @@ case "$#" in
       dir=./memory
     else
       # Claude Code names the store after the working directory, with every
-      # character other than an ASCII letter or digit replaced by '-'.
+      # character other than an ASCII letter or digit replaced by '-'. The
+      # letters are listed, not ranged, so the locale cannot widen the set.
       # Git Bash/MSYS pwd prints /c/..., but Claude Code encodes C:\...;
       # pwd -W gives the Windows form there and fails harmlessly elsewhere.
-      encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^A-Za-z0-9]/-/g')
+      encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]/-/g')
       dir="$HOME/.claude/projects/$encoded/memory"
     fi ;;
   1) dir=${1:?memory directory cannot be empty} ;;
