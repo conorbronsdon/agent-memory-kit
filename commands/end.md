@@ -93,7 +93,7 @@ MEMORY PROPOSALS:
 (Reply "save" to apply, or skip)
 ```
 
-Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with each colon, slash and backslash in the absolute path replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store.
+Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with every character of the absolute path other than an ASCII letter or digit (colons, slashes, backslashes, spaces, periods and so on) replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store.
 
 On "save" follow `.agent-memory-kit/memory-format.md`. Check for an existing detail file before adding a one-line index entry in `$MEMORY_DIR/MEMORY.md`. From the context root run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` after changes. Report a cutoff and propose a shorter hook or consolidation. Preserve facts until a change is approved. If nothing qualifies, skip silently.
 
