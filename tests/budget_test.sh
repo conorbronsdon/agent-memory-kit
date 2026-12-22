@@ -1,7 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/memory-budget.XXXXXX")
+# The expected store names below assume an ASCII parent path.
+base=${TMPDIR:-/tmp}
+case $base in *[!A-Za-z0-9/._:\\-]*) base=/tmp ;; esac
+tmp=$(mktemp -d "$base/memory-budget.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 cd "$tmp"
 mkdir -p "external store" memory
