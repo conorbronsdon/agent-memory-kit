@@ -1,7 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/memory-budget.XXXXXX")
+# The expected store names below assume an ASCII parent path.
+base=${TMPDIR:-/tmp}
+case $base in *[!A-Za-z0-9/._:\\-]*) base=/tmp ;; esac
+tmp=$(mktemp -d "$base/memory-budget.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 cd "$tmp"
 mkdir -p "external store" memory
@@ -58,4 +61,31 @@ fi
 mkdir -p "$HOME/.claude/projects/$encoded/memory"
 printf 'automatic\n' > "$HOME/.claude/projects/$encoded/memory/MEMORY.md"
 check 0 "10 bytes"
+
+# Claude Code counts UTF-16 code units: one '-' for a 2- or 3-byte UTF-8
+# character, two for a 4-byte one. The expected names are written out here so
+# this cannot repeat a mistake in the script. $encoded is the parent's name.
+unicode_case() {
+  (
+    cd "$tmp/My Project.v2_x"
+    mkdir "$1"
+    cd "$1"
+    mkdir -p "$HOME/.claude/projects/$encoded-$2/memory"
+    printf 'unicode\n' > "$HOME/.claude/projects/$encoded-$2/memory/MEMORY.md"
+    check 0 "8 bytes"
+    LC_ALL=C
+    export LC_ALL
+    check 0 "8 bytes"
+  )
+}
+unicode_case "$(printf 'a\303\251b')" a-b            # U+00E9, 2 bytes
+unicode_case "$(printf 'c\342\202\254d')" c-d        # U+20AC, 3 bytes
+unicode_case "$(printf 'e\360\237\232\200f')" e--f   # U+1F680, 4 bytes
+# Windows does not allow a newline in a directory name.
+if ! pwd -W >/dev/null 2>&1; then
+  nl='
+'
+  unicode_case "g${nl}h" g-h
+  unicode_case "i${nl}" i-
+fi
 echo "ok - byte and line limits, directory priority and content-free reporting"

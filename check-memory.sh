@@ -10,11 +10,23 @@ case "$#" in
       dir=./memory
     else
       # Claude Code names the store after the working directory, with every
-      # character other than an ASCII letter or digit replaced by '-'. The
-      # letters are listed, not ranged, so the locale cannot widen the set.
+      # UTF-16 code unit other than an ASCII letter or digit replaced by '-'.
+      # Working on the UTF-8 bytes keeps the locale out of it: one '-' per
+      # character, two for a 4-byte character (a surrogate pair in UTF-16),
+      # nothing for continuation bytes. The last byte is the newline pwd adds;
+      # any other newline is part of the name.
       # Git Bash/MSYS pwd prints /c/..., but Claude Code encodes C:\...;
       # pwd -W gives the Windows form there and fails harmlessly elsewhere.
-      encoded=$({ pwd -W 2>/dev/null || pwd; } | sed 's/[^ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]/-/g')
+      encoded=$({ pwd -W 2>/dev/null || pwd; } | od -An -v -tu1 | LC_ALL=C awk '
+        { for (i = 1; i <= NF; i++) byte[++n] = $i + 0 }
+        END {
+          for (i = 1; i < n; i++) {
+            c = byte[i]
+            if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)) printf "%c", c
+            else if (c < 128 || (c >= 192 && c < 240)) printf "-"
+            else if (c >= 240) printf "--"
+          }
+        }')
       dir="$HOME/.claude/projects/$encoded/memory"
     fi ;;
   1) dir=${1:?memory directory cannot be empty} ;;

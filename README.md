@@ -198,7 +198,7 @@ The session and dream commands resolve the memory dir in this order:
 
 1. `$AGENT_MEMORY_DIR` if set
 2. `./memory/` if it exists in the repo
-3. Claude Code's per-project memory: `~/.claude/projects/<encoded-cwd>/memory/`, where `<encoded-cwd>` is your absolute path with every character other than an ASCII letter or digit (including `:` `\` `/`, spaces and periods) replaced by `-`.
+3. Claude Code's per-project memory: `~/.claude/projects/<encoded-cwd>/memory/`, where `<encoded-cwd>` is your absolute path with every character other than an ASCII letter or digit (including `:` `\` `/`, spaces and periods) replaced by `-`. A character outside the Basic Multilingual Plane, such as most emoji, becomes `--`.
 
 Keep the memory repo **local-only** if it holds anything private. No remote. The dream commands are told never to push, and `init.sh` installs a `pre-push` hook that blocks pushes from the memory repo (bypassable with `--no-verify`).
 
