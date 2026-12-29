@@ -60,7 +60,7 @@ This kit is the memory curation loop from [claude-context-os](https://github.com
 - **vs `CLAUDE.md` alone:** `CLAUDE.md` is static instructions you maintain by hand. This adds a loop that writes memory at session close and audits it for rot on a schedule.
 - **vs Claude Code's built-in memory:** built-in memory solves capture and recall. This adds the curation pass that keeps it true, plus git on the memory dir so any pass is one `git revert` away.
 - **vs memorizz-style libraries:** memorizz is a database-backed typed memory layer for retention and retrieval. This is the forgetting pass that sits on top of any store: model-driven, human-reviewed. More in [`docs/lessons-from-memorizz.md`](docs/lessons-from-memorizz.md).
-- **vs [tendmemory](https://github.com/conorbronsdon/tendmemory):** also mine. This kit is markdown plus slash commands, and it finds a stale note when you run a pass. tendmemory is a command-line tool that saves where each memory came from and rereads that source when the agent asks. It is a pre-release alpha, so start here if you want something small that works today.
+- **vs [tendmemory](https://github.com/conorbronsdon/tendmemory):** also mine. This kit is markdown plus slash commands, and it looks for stale notes when you run a pass. tendmemory is a command-line tool that saves where each memory came from and rereads that source when the agent asks. It is a pre-release alpha, so start here if you want something small that works today.
 
 ## Why file-based
 
