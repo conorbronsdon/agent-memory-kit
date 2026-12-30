@@ -6,7 +6,7 @@
 
 ## Inputs (read-only — you may NOT modify any of these)
 
-- All files in `memory/` (the memories under audit).
+- All files in `memory/` (the memories under audit). Every other input below is in the context root, not in the memory store.
 - `state/decisions.md` if present (append-only history — strong evidence that something happened).
 - `state/blockers.md` if present (current + recently-resolved — strong evidence something resolved).
 - `state/current.md` (active priorities, last-updated entries — moderate evidence).
@@ -15,7 +15,7 @@
 
 ## What to look for
 
-For each `memory/project_*.md` and `memory/reference_*.md` (skip `user_`, `feedback_`):
+For each note in `memory/` whose frontmatter type is `project` or `reference`, whatever its filename (skip `user` and `feedback`):
 
 1. Read the file's claims. Identify each load-bearing assertion (status, dates, who's involved, what's pending).
 2. Cross-reference each against the inputs. Look for:
@@ -28,7 +28,8 @@ For each `memory/project_*.md` and `memory/reference_*.md` (skip `user_`, `feedb
    - **`modify`** — assertion is wrong; rewrite to current truth. Cite specific evidence line(s).
    - **`archive`** — the whole memory is now historical (work complete, decision moot). Confirm via 2+ evidence sources, **and count how many live memories link to it**. Heavy inbound linkage is evidence the memory is still load-bearing — re-read its current body against your archive rationale before proposing. Archiving on a premise that has since gone stale, while live memories still depend on the file, is worse than leaving it live too long.
    - **`flag`** — rot suspected but evidence ambiguous; surface for a human decision. Explain what's ambiguous.
-4. **Do not propose anything you can't cite evidence for.** Empty-evidence proposals get rejected at apply time.
+4. **Check the note's line in `MEMORY.md`.** That line loads every session. If a `modify` makes it wrong, add a second `modify` with target `MEMORY.md` for that line, and name the paired id in both reasonings. An `archive` drops the line itself.
+5. **Do not propose anything you can't cite evidence for.** Empty-evidence proposals get rejected at apply time.
 
 ## Output
 
@@ -93,6 +94,6 @@ Run `/dream-apply {ISO-timestamp}` to review and apply.
 ## What you must NOT do
 
 - Don't write to memory files directly. The artifact is the only output.
-- Don't touch `feedback_*`/`user_*` unless an entry has a dated assertion that's been superseded.
+- Don't touch `feedback` or `user` notes unless an entry has a dated assertion that's been superseded.
 - Don't speculate. Weak evidence → `flag`, not `modify`.
 - Don't archive a memory just for being old. Old + still accurate = keep.

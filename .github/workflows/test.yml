@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check shell syntax
-        run: sh -n init.sh && sh -n tests/init_test.sh && sh -n tests/workflow_pins_test.sh
+        run: sh -n init.sh && sh -n tests/init_test.sh && sh -n tests/upgrade_test.sh && sh -n tests/workflow_pins_test.sh
       - name: Test index limits and memory directory selection
         run: sh tests/budget_test.sh
       - name: Exercise the curator commit commands
@@ -24,5 +24,7 @@ jobs:
         run: python3 -B -m unittest discover -s tests -v
       - name: Test installer
         run: sh tests/init_test.sh
+      - name: Test upgrades
+        run: sh tests/upgrade_test.sh
       - name: Check workflow pins and permissions
         run: sh tests/workflow_pins_test.sh

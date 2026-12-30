@@ -47,6 +47,53 @@ git -C "$MEMORY_DIR" cat-file -e "HEAD:.dreams/$TS/applied.json"
 if git -C "$MEMORY_DIR" cat-file -e HEAD:detail.md 2>/dev/null; then exit 1; fi
 echo "ok - dream and apply commit only the intended paths"
 
+# A note saved by /end is committed, and only in the memory repository.
+block() { # command, text that starts the section
+  awk -v start="$2" 'index($0, start) {section=1}
+       section && /^```bash$/ {code=1; next}
+       code && /^```$/ {exit}
+       code {print}' "$root/commands/$1.md" > "$base/block.sh"
+  test -s "$base/block.sh"
+}
+printf 'saved\n' > "$MEMORY_DIR/saved.md"
+printf 'index\n' > "$MEMORY_DIR/MEMORY.md"
+printf 'other\n' > "$MEMORY_DIR/release1.md"
+printf 'saved\n' > "$MEMORY_DIR/release[1].md"
+paths=(saved.md "release[1].md" MEMORY.md)
+block end "Then commit the saved notes"
+source "$base/block.sh"
+test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = "$(printf '%s\n' MEMORY.md "release[1].md" saved.md)"
+rm "$MEMORY_DIR/release1.md"
+test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
+(
+  git init -q "$base/context"
+  mkdir "$base/context/memory"
+  MEMORY_DIR="$base/context/memory"
+  touch "$MEMORY_DIR/saved.md" "$MEMORY_DIR/MEMORY.md"
+  if source "$base/block.sh"; then exit 1; fi
+  test -z "$(git -C "$base/context" diff --cached --name-only)"
+)
+
+# An uncommitted note can be archived, and a revert restores its text.
+git -C "$MEMORY_DIR" config status.showUntrackedFiles no
+printf 'original\n' > "$MEMORY_DIR/captured.md"
+printf 'index\npending line\n' > "$MEMORY_DIR/MEMORY.md"
+at_risk=(captured.md saved.md MEMORY.md ARCHIVE.md)
+block dream-apply "Before the first accepted edit"
+source "$base/block.sh"
+test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = "$(printf '%s\n' MEMORY.md captured.md)"
+test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
+before=$(git -C "$MEMORY_DIR" rev-parse HEAD)
+source "$base/block.sh"
+test "$(git -C "$MEMORY_DIR" rev-parse HEAD)" = "$before"
+printf 'rewritten\n' > "$MEMORY_DIR/captured.md"
+git -C "$MEMORY_DIR" mv captured.md archive/captured.md
+git -C "$MEMORY_DIR" commit -q --only -m apply -- captured.md archive/captured.md
+git -C "$MEMORY_DIR" reset -q -- unrelated.md
+git -C "$MEMORY_DIR" revert --no-edit HEAD >/dev/null
+test "$(cat "$MEMORY_DIR/captured.md")" = original
+echo "ok - saved notes are committed and an apply can always be reverted"
+
 # Exercise the exact session selector, anchored across leap day.
 cd "$base"
 awk '/^  ```bash$/ {code=1; next}

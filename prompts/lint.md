@@ -79,7 +79,7 @@ Three details matter. `[-*]` catches both bullet styles and the leading `^ *` ca
 
 The pristine row is the point: unanchored, this check reports 11 findings against a scaffold that contains nothing. The fixture row is the check working — 1 is the seeded defect, and it is the only thing anchored counting finds. Anchor first, then count.
 
-Why this is worth a finding, and none of it depends on which agent or runner loads the store: the index is the one file every session reads, and `docs/memory-format.md` states the rule outright — "The `MEMORY.md` index holds **one line per memory**, never memory content" (line 18) — against a hard line budget of ~100 lines (line 16). Every other memory survives that trim, because all three things that make a retirement recoverable key off a *file* — `ARCHIVE.md`'s tombstone row links one, the `archived:` stamp is written into one, `archive/` holds one. A fact that exists only as an index line has nothing to stamp and nothing to move, so the trim is a plain delete with no tombstone behind it. It is also invisible to the rest of curation: rot iterates `project_*.md` and `reference_*.md` **files** (`prompts/rot.md:18`), and an index line is not a file, so nothing ever re-checks it.
+Why this is worth a finding, and none of it depends on which agent or runner loads the store: the index is the one file every session reads, and `docs/memory-format.md` states the rule outright — "The `MEMORY.md` index holds **one line per memory**, never memory content" (line 18) — against a hard line budget of ~100 lines (line 16). Every other memory survives that trim, because all three things that make a retirement recoverable key off a *file* — `ARCHIVE.md`'s tombstone row links one, the `archived:` stamp is written into one, `archive/` holds one. A fact that exists only as an index line has nothing to stamp and nothing to move, so the trim is a plain delete with no tombstone behind it. It is also invisible to the rest of curation: rot audits `project` and `reference` **files**, and an index line with no file behind it is never one of them.
 
 Action: `flag`. The fix is to write the detail file and shorten the line to a pointer, and where that split falls is the human's call. Confidence: high — the missing link is mechanical, even though the remedy is not.
 
@@ -101,13 +101,13 @@ Action: `modify` `ARCHIVE.md`, keeping the **earliest** row and dropping the lat
 
 A `project` memory that has turned into a changelog: a running list of what shipped when, rather than one fact. Found twice in a ~330-file store, about 9KB between them.
 
-**This one is judgment, not grep** — the same footing as checks 4 and 5. "Is this file a changelog?" is a question about what the text *is*, and no pattern decides it. Read every `project_*.md`; a grep only tells you where to start reading.
+**This one is judgment, not grep** — the same footing as checks 4 and 5. "Is this file a changelog?" is a question about what the text *is*, and no pattern decides it. Read every note typed `project`, whatever its filename; a grep only tells you where to start reading.
 
 A starting hint, deliberately labelled non-exhaustive:
 
 ```sh
-for f in project_*.md; do
-  [ -e "$f" ] || break                      # a fresh store has none; do not error
+for f in *.md; do
+  grep -q '^ *type: *project' "$f" || continue
   n=$(awk '/^```/{fence=!fence; next} !fence' "$f"       | grep -cE '^[-*#[:space:]]*(\*\*)?(Session|Sprint|Release|v?[0-9]+\.[0-9]+)')
   [ "$n" -ge 2 ] && echo "$f (~$n markers — READ IT, do not file on the count)"
 done

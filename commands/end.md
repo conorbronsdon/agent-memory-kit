@@ -93,9 +93,17 @@ MEMORY PROPOSALS:
 (Reply "save" to apply, or skip)
 ```
 
-Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with every character of the absolute path other than an ASCII letter or digit (colons, slashes, backslashes, spaces, periods and so on) replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store.
+Resolve `$MEMORY_DIR` once for this session. From the context root run `sh .agent-memory-kit/check-memory.sh --print-dir`. It uses `$AGENT_MEMORY_DIR` when set, then `./memory`, then Claude Code's store for this repository. If it fails, report its message. Never silently switch to a different store.
 
 On "save" follow `.agent-memory-kit/memory-format.md`. Check for an existing detail file before adding a one-line index entry in `$MEMORY_DIR/MEMORY.md`. From the context root run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` after changes. Report a cutoff and propose a shorter hook or consolidation. Preserve facts until a change is approved. If nothing qualifies, skip silently.
+
+Then commit the saved notes, so a later curator pass can archive or revert them. Set the Bash array `paths` to the memory-relative files you just wrote, including `MEMORY.md`. The first line stops when the store is not its own Git repository. In that case say the notes are saved but have no history, and don't commit them anywhere else.
+
+```bash
+[ -z "$(git -C "$MEMORY_DIR" rev-parse --show-prefix 2>/dev/null || echo none)" ] &&
+git --literal-pathspecs -C "$MEMORY_DIR" add -- "${paths[@]}" &&
+git --literal-pathspecs -C "$MEMORY_DIR" commit --only -m "end: save memories" -- "${paths[@]}"
+```
 
 ## 6. Quick drift check (only if sessions run in parallel)
 
