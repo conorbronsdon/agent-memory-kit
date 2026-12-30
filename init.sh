@@ -8,6 +8,7 @@
 # Usage:
 #   ./init.sh [--path DIR] [--memory-dir DIR] [--commands global|local]
 #             [--force] [--help]
+#   ./init.sh --upgrade [--path DIR] [--commands global|local]
 #
 #   --path DIR         Where to scaffold the context (default: current dir).
 #   --memory-dir DIR   Where the memory repo lives (default: <path>/memory).
@@ -16,7 +17,12 @@
 #                      prefer that over an in-repo memory dir.
 #   --commands local   Install commands to <path>/.claude/commands (default).
 #   --commands global  Install commands to ~/.claude/commands instead.
-#   --force            Overwrite existing scaffold files.
+#   --upgrade          Update an existing install: replace only the kit's own
+#                      files. Files you edited are kept and listed. Never
+#                      touches CONTEXT.md, state/, sessions/ or your memory.
+#   --force            WARNING: overwrites YOUR files too: CONTEXT.md,
+#                      state/current.md, MEMORY.md and ARCHIVE.md, plus any
+#                      edits to the kit's files. Use --upgrade to update.
 #
 # POSIX sh. Works on macOS, Linux, and Git Bash on Windows.
 
@@ -28,8 +34,14 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 # --- defaults --------------------------------------------------------------
 TARGET="."
 MEMORY_DIR=""
-COMMANDS_SCOPE="local"
+COMMANDS_SCOPE=""
 FORCE=0
+UPGRADE=0
+
+# The kit's own files. Everything else in an install belongs to the user.
+KIT_COMMANDS="commands/start.md commands/end.md commands/update.md commands/dream.md commands/dream-apply.md"
+KIT_PROMPTS="prompts/rot.md prompts/lint.md"
+KIT_SUPPORT="docs/memory-format.md docs/curation.md check-memory.sh check-proposals.py"
 
 # --- args ------------------------------------------------------------------
 while [ $# -gt 0 ]; do
@@ -45,8 +57,9 @@ while [ $# -gt 0 ]; do
     --memory-dir)  MEMORY_DIR="$2"; shift 2 ;;
     --commands)    COMMANDS_SCOPE="$2"; shift 2 ;;
     --force)       FORCE=1; shift ;;
+    --upgrade)     UPGRADE=1; shift ;;
     --help|-h)
-      sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *)
       echo "init.sh: unknown argument '$1' (try --help)" >&2
@@ -55,9 +68,116 @@ while [ $# -gt 0 ]; do
 done
 
 case "$COMMANDS_SCOPE" in
-  local|global) ;;
+  ""|local|global) ;;
   *) echo "init.sh: --commands must be local or global" >&2; exit 2 ;;
 esac
+
+# --- helper: where a kit file is installed ---------------------------------
+installed_path() {
+  case "$1" in
+    commands/*) printf '%s\n' "$CMD_DIR/${1#commands/}" ;;
+    prompts/*)  printf '%s\n' "$TARGET/$1" ;;
+    *)          printf '%s\n' "$TARGET/.agent-memory-kit/${1##*/}" ;;
+  esac
+}
+
+shell_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# Git blob id, ignoring CRLF, computed outside any repository's settings.
+fingerprint() { tr -d '\r' < "$1" | (cd / && env -u GIT_DIR git hash-object --stdin); }
+
+# --- upgrade: replace unedited kit files, touch nothing else ---------------
+upgrade_file() {
+  src="$SCRIPT_DIR/$1"
+  dst=$(installed_path "$1")
+  shown=${dst#"$TARGET"/}
+  if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then
+    what=added
+  elif [ -L "$dst" ] || [ ! -f "$dst" ] || [ ! -r "$dst" ]; then
+    what=kept
+  else
+    id=$(fingerprint "$dst")
+    if [ "$id" = "$(fingerprint "$src")" ]; then
+      echo "  up to date: $shown"
+      return 0
+    elif grep -qxF "$id $1" "$SCRIPT_DIR/kit-versions.txt"; then
+      what=updated
+    else
+      what=kept
+    fi
+  fi
+  if [ "$what" = kept ]; then
+    echo "  KEPT (not a version the kit shipped): $shown"
+    kept_help="$kept_help
+    diff $(shell_quote "$dst") $(shell_quote "$src")"
+    return 0
+  fi
+  mkdir -p "$(dirname -- "$dst")"
+  # Write beside the target, then rename, so an interruption leaves it whole.
+  partial="$dst.kit-upgrade.$$"
+  cp "$src" "$partial"
+  mv -f "$partial" "$dst"
+  partial=""
+  echo "  $what: $shown"
+}
+
+if [ "$UPGRADE" -eq 1 ]; then
+  if [ "$FORCE" -eq 1 ] || [ -n "$MEMORY_DIR" ]; then
+    echo "init.sh: --upgrade cannot be combined with --force or --memory-dir" >&2
+    exit 2
+  fi
+  if [ ! -d "$TARGET/.agent-memory-kit" ] && [ ! -f "$TARGET/prompts/rot.md" ]; then
+    echo "init.sh: no agent-memory-kit install found in $TARGET (set --path)" >&2
+    exit 1
+  fi
+  TARGET=$(CDPATH= cd -- "$TARGET" && pwd)
+  if [ "$(cd "$TARGET" && pwd -P)" = "$(cd "$SCRIPT_DIR" && pwd -P)" ]; then
+    echo "init.sh: that is the kit itself. Pass --path with your context directory." >&2
+    exit 1
+  fi
+  for f in $KIT_COMMANDS $KIT_PROMPTS $KIT_SUPPORT kit-versions.txt; do
+    if [ ! -r "$SCRIPT_DIR/$f" ]; then
+      echo "init.sh: this copy of the kit is missing $f. Nothing was changed." >&2
+      exit 1
+    fi
+  done
+  if [ -z "$(fingerprint "$SCRIPT_DIR/kit-versions.txt")" ]; then
+    echo "init.sh: git could not read the kit's files. Nothing was changed." >&2
+    exit 1
+  fi
+  CMD_DIR="$TARGET/.claude/commands"
+  global_dir="$HOME/.claude/commands"
+  if [ "$COMMANDS_SCOPE" = global ]; then
+    CMD_DIR=$global_dir
+  elif [ -z "$COMMANDS_SCOPE" ] && [ -f "$global_dir/dream.md" ] && [ -f "$global_dir/dream-apply.md" ]; then
+    if [ -f "$CMD_DIR/dream.md" ]; then
+      also_global=1
+    else
+      CMD_DIR=$global_dir
+    fi
+  fi
+  kept_help=""
+  partial=""
+  trap '[ -z "$partial" ] || rm -f "$partial"' EXIT
+  trap 'exit 1' HUP INT TERM
+  echo "agent-memory-kit: upgrading $TARGET"
+  for f in $KIT_COMMANDS $KIT_PROMPTS $KIT_SUPPORT; do upgrade_file "$f"; done
+  echo "  not touched: CONTEXT.md, state/, sessions/, your memory notes and index"
+  if [ "${also_global:-0}" -eq 1 ]; then
+    echo "  not touched: $global_dir also has kit commands. Add --commands global to update those."
+  fi
+  if [ -n "$kept_help" ]; then
+    echo
+    echo "The KEPT files look edited, so your versions are still in place. The updated"
+    echo "files may rely on changes they lack. Compare each one (< yours, > the kit's):"
+    printf '%s\n' "${kept_help#?}"
+    echo "Then copy the lines you want into your file. To drop your edits instead, delete"
+    echo "your file and run --upgrade again."
+  fi
+  echo
+  echo "Upgrade finished. Running it again is safe."
+  exit 0
+fi
 
 mkdir -p "$TARGET"
 TARGET=$(CDPATH= cd -- "$TARGET" && pwd)
@@ -95,23 +215,14 @@ else
   CMD_DIR="$TARGET/.claude/commands"
 fi
 mkdir -p "$CMD_DIR"
-for c in start end update dream dream-apply; do
-  place "$SCRIPT_DIR/commands/$c.md" "$CMD_DIR/$c.md"
-done
+for f in $KIT_COMMANDS; do place "$SCRIPT_DIR/$f" "$(installed_path "$f")"; done
 echo "  commands installed to: $CMD_DIR"
 
 # --- 3. curator prompts (read by /dream relative to cwd) -------------------
-for p in rot lint; do
-  place "$SCRIPT_DIR/prompts/$p.md" "$TARGET/prompts/$p.md"
-done
+for f in $KIT_PROMPTS; do place "$SCRIPT_DIR/$f" "$(installed_path "$f")"; done
 
 # Keep command references and the read-only checker beside the context.
-for doc in memory-format curation; do
-  place "$SCRIPT_DIR/docs/$doc.md" "$TARGET/.agent-memory-kit/$doc.md"
-done
-place "$SCRIPT_DIR/check-memory.sh" "$TARGET/.agent-memory-kit/check-memory.sh"
-
-place "$SCRIPT_DIR/check-proposals.py" "$TARGET/.agent-memory-kit/check-proposals.py"
+for f in $KIT_SUPPORT; do place "$SCRIPT_DIR/$f" "$(installed_path "$f")"; done
 
 # --- 4. memory dir: scaffold + git init (local-only) -----------------------
 mkdir -p "$MEMORY_DIR"

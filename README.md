@@ -87,7 +87,7 @@ cd agent-memory-kit
 ./init.sh --path ~/my-context
 ```
 
-`init.sh` scaffolds the context tree, installs the five commands, copies the curator prompt, and git-inits the memory dir (the load-bearing step you don't want to forget). It is idempotent: re-run it anytime and existing files are left alone unless you pass `--force`. It has flags for global command install and an external memory dir, see `./init.sh --help`.
+`init.sh` scaffolds the context tree, installs the five commands, copies the curator prompt, and git-inits the memory dir (the load-bearing step you don't want to forget). It is idempotent: re-run it anytime and existing files are left alone. To get a newer version of the kit, see [Upgrade](#upgrade). It has flags for global command install and an external memory dir, see `./init.sh --help`.
 
 Here is what a fresh run prints, so you can see the result before committing to it:
 
@@ -132,7 +132,25 @@ git -C ~/my-context/memory commit -m "seed memory"
 
 **Windows:** run `init.sh` from Git Bash or WSL. The manual steps below work in any shell, including PowerShell and `cmd`.
 
-Manual install, if you'd rather wire it yourself:
+### Upgrade
+
+Update your clone of the kit, then point `--upgrade` at your context:
+
+```bash
+cd agent-memory-kit
+git pull
+./init.sh --upgrade --path ~/my-context
+```
+
+This replaces only the kit's own files: the five commands, `prompts/` and `.agent-memory-kit/`. It never touches `CONTEXT.md`, `state/`, `sessions/`, your memory notes or the index. It works on installs from any earlier version, including global commands, and is safe to run twice.
+
+If you edited one of the kit's files, your version is kept and listed as `KEPT`, with a `diff` command to compare it with the new one.
+
+**Don't use `--force` to upgrade.** It overwrites `CONTEXT.md`, `state/current.md`, `MEMORY.md` and `ARCHIVE.md` with blank starters, along with any edits you made to the kit's files.
+
+### Manual install
+
+If you'd rather wire it yourself:
 
 1. Copy `commands/*.md` into your project's `.claude/commands/` (or `~/.claude/commands/` for global).
 2. Copy `prompts/*.md` (the curator prompts) into the project root's `prompts/` (where `/dream` reads them).
