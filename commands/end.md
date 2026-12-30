@@ -101,8 +101,8 @@ Then commit the saved notes, so a later curator pass can archive or revert them.
 
 ```bash
 [ -z "$(git -C "$MEMORY_DIR" rev-parse --show-prefix 2>/dev/null || echo none)" ] &&
-git -C "$MEMORY_DIR" add -- "${paths[@]}" &&
-git -C "$MEMORY_DIR" commit --only -m "end: save memories" -- "${paths[@]}"
+git --literal-pathspecs -C "$MEMORY_DIR" add -- "${paths[@]}" &&
+git --literal-pathspecs -C "$MEMORY_DIR" commit --only -m "end: save memories" -- "${paths[@]}"
 ```
 
 ## 6. Quick drift check (only if sessions run in parallel)

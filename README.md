@@ -203,7 +203,7 @@ The session and dream commands resolve the memory dir with `check-memory.sh --pr
 
 Claude Code keeps one store per Git repository, so subdirectories and linked worktrees use the main checkout's store. Outside Git it uses the current directory. `<project>` is that absolute path with every character other than an ASCII letter or digit replaced by `-`. A character outside the Basic Multilingual Plane, such as most emoji, becomes `--`.
 
-Set `$AGENT_MEMORY_DIR` yourself if you moved the store with Claude Code's `autoMemoryDirectory` setting, which the kit does not read, or if the encoded path is longer than 200 characters.
+Set `$AGENT_MEMORY_DIR` yourself if you moved the store with Claude Code's `autoMemoryDirectory` setting, or renamed it with `CLAUDE_CODE_PROJECT_DIR_NAME` (the kit reads neither), or if the encoded path is longer than 200 characters.
 
 `/end` commits the notes it saves to the memory repo. `/dream-apply` commits any still-uncommitted note before editing it, so a revert brings back the original text.
 

@@ -15,8 +15,8 @@ store_root() {
   CDPATH=
   top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
   if [ -n "$top" ]; then
-    common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
-    if [ "$common" = "$(cd "$(git rev-parse --git-dir)" && pwd -P)" ]; then
+    common=$(cd -P "$(git rev-parse --git-common-dir)" && pwd -P)
+    if [ "$common" = "$(cd -P "$(git rev-parse --git-dir)" && pwd -P)" ]; then
       cd "$top"
     else
       # A worktree of a bare repository is named after the bare repository.
@@ -41,7 +41,12 @@ case "$#" in
       # any other newline is part of the name.
       # Git Bash/MSYS pwd prints /c/..., but Claude Code encodes C:\...;
       # pwd -W gives the Windows form there and fails harmlessly elsewhere.
-      encoded=$(store_root | od -An -v -tu1 | LC_ALL=C awk '
+      # On macOS Claude Code joins split accents (NFC) first. On Linux it does not.
+      nfc() { cat; }
+      if [ "$(uname -s)" = Darwin ] && perl -MUnicode::Normalize -e 1 2>/dev/null; then
+        nfc() { perl -CS -MUnicode::Normalize -0777 -pe '$_ = NFC($_)'; }
+      fi
+      encoded=$(store_root | nfc | od -An -v -tu1 | LC_ALL=C awk '
         { for (i = 1; i <= NF; i++) byte[++n] = $i + 0 }
         END {
           for (i = 1; i < n; i++) {

@@ -57,10 +57,13 @@ block() { # command, text that starts the section
 }
 printf 'saved\n' > "$MEMORY_DIR/saved.md"
 printf 'index\n' > "$MEMORY_DIR/MEMORY.md"
-paths=(saved.md MEMORY.md)
+printf 'other\n' > "$MEMORY_DIR/release1.md"
+printf 'saved\n' > "$MEMORY_DIR/release[1].md"
+paths=(saved.md "release[1].md" MEMORY.md)
 block end "Then commit the saved notes"
 source "$base/block.sh"
-test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = "$(printf '%s\n' MEMORY.md saved.md)"
+test "$(git -C "$MEMORY_DIR" show --format= --name-only HEAD)" = "$(printf '%s\n' MEMORY.md "release[1].md" saved.md)"
+rm "$MEMORY_DIR/release1.md"
 test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
 (
   git init -q "$base/context"
@@ -72,6 +75,7 @@ test "$(git -C "$MEMORY_DIR" diff --cached --name-only)" = unrelated.md
 )
 
 # An uncommitted note can be archived, and a revert restores its text.
+git -C "$MEMORY_DIR" config status.showUntrackedFiles no
 printf 'original\n' > "$MEMORY_DIR/captured.md"
 printf 'index\npending line\n' > "$MEMORY_DIR/MEMORY.md"
 at_risk=(captured.md saved.md MEMORY.md ARCHIVE.md)

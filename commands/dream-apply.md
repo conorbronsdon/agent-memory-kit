@@ -41,11 +41,11 @@ as the starting state.
 ```bash
 pending=()
 for f in "${at_risk[@]}"; do
-  if [ -n "$(git -C "$MEMORY_DIR" status --porcelain -- "$f")" ]; then pending+=("$f"); fi
+  if [ -n "$(git --literal-pathspecs -C "$MEMORY_DIR" status --porcelain --untracked-files=all -- "$f")" ]; then pending+=("$f"); fi
 done
 if [ "${#pending[@]}" -gt 0 ]; then
-  git -C "$MEMORY_DIR" add -- "${pending[@]}" &&
-  git -C "$MEMORY_DIR" commit --only -m "before dream-apply($TS): keep original notes" -- "${pending[@]}"
+  git --literal-pathspecs -C "$MEMORY_DIR" add -- "${pending[@]}" &&
+  git --literal-pathspecs -C "$MEMORY_DIR" commit --only -m "before dream-apply($TS): keep original notes" -- "${pending[@]}"
 fi
 ```
 
@@ -140,8 +140,8 @@ f. On **Skip rest**: break, log remaining as `deferred`.
 If the index changed, run `sh .agent-memory-kit/check-memory.sh "$MEMORY_DIR"` from the context root and report any cutoff. Recheck HEAD and changed paths against the starting state. Stop on conflicting edits. Set the Bash array `paths` to the reviewed memory-relative paths, including both sides of every move, each accepted link edit and `.dreams/$TS/applied.json`. Verify the diff before committing. Create a second array `to_stage` from `paths` excluding already staged removals from `git mv`. Include the receipt in both arrays. Report success only if the commit succeeds.
 
 ```bash
-git -C "$MEMORY_DIR" add -- "${to_stage[@]}" &&
-git -C "$MEMORY_DIR" commit --only -m "dream-apply($TS): N accepted / M rejected / K deferred" -- "${paths[@]}" &&
+git --literal-pathspecs -C "$MEMORY_DIR" add -- "${to_stage[@]}" &&
+git --literal-pathspecs -C "$MEMORY_DIR" commit --only -m "dream-apply($TS): N accepted / M rejected / K deferred" -- "${paths[@]}" &&
 git -C "$MEMORY_DIR" rev-parse HEAD
 ```
 

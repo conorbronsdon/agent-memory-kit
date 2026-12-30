@@ -2,6 +2,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 TMP_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/agent-memory-kit-init.XXXXXX")
+TMP_ROOT=$(cd "$TMP_ROOT" && pwd -P)
 trap 'rm -rf "$TMP_ROOT"' EXIT HUP INT TERM
 fail() { echo "not ok - $*" >&2; exit 1; }
 assert_eq() { [ "$1" = "$2" ] || fail "$3 (got '$1', want '$2')"; }
