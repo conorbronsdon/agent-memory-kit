@@ -88,4 +88,48 @@ if ! pwd -W >/dev/null 2>&1; then
   unicode_case "g${nl}h" g-h
   unicode_case "i${nl}" i-
 fi
+
+# Claude Code keeps one store per repository. Expected names were read from
+# Claude Code 2.1.358 for each of these layouts.
+expect_dir() {
+  actual=$(cd "$1" && sh "$ROOT/check-memory.sh" --print-dir 2>&1) || true
+  if [ "$actual" != "$2" ]; then
+    echo "in $1 expected $2, got $actual" >&2
+    exit 1
+  fi
+}
+if ! pwd -W >/dev/null 2>&1; then
+  physical=$(cd "$tmp" && pwd -P)
+  prefix=$(printf '%s' "$physical" | sed 's/[^A-Za-z0-9]/-/g')
+  GIT_CONFIG_GLOBAL=/dev/null
+  GIT_CONFIG_NOSYSTEM=1
+  export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+  git init -q "$tmp/main"
+  git -C "$tmp/main" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m seed
+  mkdir "$tmp/main/sub"
+  git -C "$tmp/main" worktree add -q "$tmp/linked"
+  git clone -q --bare "$tmp/main" "$tmp/hub.git"
+  git -C "$tmp/hub.git" worktree add -q "$tmp/from-bare" 2>/dev/null
+  ln -s "$tmp/main" "$tmp/link"
+  for store in main hub-git; do mkdir -p "$HOME/.claude/projects/$prefix-$store/memory"; done
+  for place in main main/sub linked link/sub; do
+    expect_dir "$tmp/$place" "$HOME/.claude/projects/$prefix-main/memory"
+  done
+  expect_dir "$tmp/from-bare" "$HOME/.claude/projects/$prefix-hub-git/memory"
+  mkdir -p "$tmp/config/projects/$prefix-main/memory"
+  (
+    CLAUDE_CONFIG_DIR="$tmp/config"
+    export CLAUDE_CONFIG_DIR
+    expect_dir "$tmp/linked" "$tmp/config/projects/$prefix-main/memory"
+  )
+  long="$tmp/$(awk 'BEGIN {for (i=0;i<200;i++) printf "a"}')"
+  mkdir "$long"
+  expect_dir "$long" "Project path too long to locate its store. Set AGENT_MEMORY_DIR."
+fi
+expect_dir "$tmp/external store" "No memory directory at $HOME/.claude/projects/$(cd "$tmp/external store" && { pwd -W 2>/dev/null || pwd -P; } | sed 's/[^A-Za-z0-9]/-/g')/memory"
+(
+  AGENT_MEMORY_DIR="$tmp/local"
+  export AGENT_MEMORY_DIR
+  expect_dir "$tmp/external store" "$tmp/local"
+)
 echo "ok - byte and line limits, directory priority and content-free reporting"

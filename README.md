@@ -195,11 +195,17 @@ whole file explicitly.
 
 ## Memory directory resolution
 
-The session and dream commands resolve the memory dir in this order:
+The session and dream commands resolve the memory dir with `check-memory.sh --print-dir`, in this order:
 
 1. `$AGENT_MEMORY_DIR` if set
 2. `./memory/` if it exists in the repo
-3. Claude Code's per-project memory: `~/.claude/projects/<encoded-cwd>/memory/`, where `<encoded-cwd>` is your absolute path with every character other than an ASCII letter or digit (including `:` `\` `/`, spaces and periods) replaced by `-`. A character outside the Basic Multilingual Plane, such as most emoji, becomes `--`.
+3. Claude Code's own store for the project: `~/.claude/projects/<project>/memory/`, or under `$CLAUDE_CONFIG_DIR` when that is set
+
+Claude Code keeps one store per Git repository, so subdirectories and linked worktrees use the main checkout's store. Outside Git it uses the current directory. `<project>` is that absolute path with every character other than an ASCII letter or digit replaced by `-`. A character outside the Basic Multilingual Plane, such as most emoji, becomes `--`.
+
+Set `$AGENT_MEMORY_DIR` yourself if you moved the store with Claude Code's `autoMemoryDirectory` setting, which the kit does not read, or if the encoded path is longer than 200 characters.
+
+`/end` commits the notes it saves to the memory repo. `/dream-apply` commits any still-uncommitted note before editing it, so a revert brings back the original text.
 
 Keep the memory repo **local-only** if it holds anything private. No remote. The dream commands are told never to push, and `init.sh` installs a `pre-push` hook that blocks pushes from the memory repo (bypassable with `--no-verify`).
 

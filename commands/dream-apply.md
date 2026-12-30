@@ -17,11 +17,11 @@ Background: `.agent-memory-kit/curation.md`. Nothing is auto-applied — every p
 
 ## 1. Resolve the dream dir
 
-Resolve `$MEMORY_DIR` once for this session. Use `$AGENT_MEMORY_DIR` when set, then the context root's `memory/` if present, then Claude Code's project store at `~/.claude/projects/<encoded-cwd>/memory` with every character of the absolute path other than an ASCII letter or digit (colons, slashes, backslashes, spaces, periods and so on) replaced by a hyphen. If the selected location is missing, report it. Never silently switch to a different store. `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir does not exist, list available dreams and stop. Set `TS` to the selected directory name, including when the argument was `latest`.
+Resolve `$MEMORY_DIR` once for this session. From the context root run `sh .agent-memory-kit/check-memory.sh --print-dir`. It uses `$AGENT_MEMORY_DIR` when set, then `./memory`, then Claude Code's store for this repository. If it fails, report its message. Never silently switch to a different store. `DREAMS_ROOT="$MEMORY_DIR/.dreams"`. If `$ARGUMENTS` is `latest`/empty, pick the most recent subdir (ISO names sort lexically). Else treat `$ARGUMENTS` as the timestamp. If the dir does not exist, list available dreams and stop. Set `TS` to the selected directory name, including when the argument was `latest`.
 
 ## 2. Load the artifact
 
-Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched. If a target already has pending edits, surface the conflict before applying that proposal.
+Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched.
 
 Set `DREAM_DIR="$DREAMS_ROOT/$TS"`. Before any edits run
 `python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`
@@ -30,6 +30,26 @@ from the context root. Without Python 3.9+ use the manual checks in
 Confirm the evidence actually supports the proposed action. Recheck targets
 immediately before each edit, including after any earlier archive or index change.
 If a previous action already resolved an item, identify it and defer it.
+
+Before the first accepted edit, commit the current text of every file this pass
+could change. Otherwise a revert cannot restore a note that was never committed,
+and `git mv` refuses to archive it. Set the Bash array `at_risk` to the targets
+of all non-flag proposals, `MEMORY.md`, `ARCHIVE.md` and any note whose links an
+archive would rewrite. Tell the user if this makes a commit, and use the new HEAD
+as the starting state.
+
+```bash
+pending=()
+for f in "${at_risk[@]}"; do
+  if [ -n "$(git -C "$MEMORY_DIR" status --porcelain -- "$f")" ]; then pending+=("$f"); fi
+done
+if [ "${#pending[@]}" -gt 0 ]; then
+  git -C "$MEMORY_DIR" add -- "${pending[@]}" &&
+  git -C "$MEMORY_DIR" commit --only -m "before dream-apply($TS): keep original notes" -- "${pending[@]}"
+fi
+```
+
+Stop if that commit fails.
 
 ## 3. Show the report header
 

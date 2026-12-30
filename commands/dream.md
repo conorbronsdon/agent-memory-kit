@@ -23,7 +23,7 @@ If `$ARGUMENTS` is empty or `rot`, use rot. Otherwise check `prompts/{name}.md` 
 
 ## 2. Resolve the memory dir
 
-In order: `$AGENT_MEMORY_DIR` → `./memory` if it exists → Claude Code per-project path `~/.claude/projects/<encoded-cwd>/memory` (cwd with every character other than an ASCII letter or digit replaced by `-`). Call it `$MEMORY_DIR`.
+Resolve `$MEMORY_DIR` once for this session. From the context root run `sh .agent-memory-kit/check-memory.sh --print-dir`. It uses `$AGENT_MEMORY_DIR` when set, then `./memory`, then Claude Code's store for this repository. If it fails, report its message. Never silently switch to a different store.
 
 Confirm the resolved directory is the root of its own local Git checkout before writing. Treat every `memory/` path in curator prompts as relative to this store. Use the guides installed in `.agent-memory-kit/` for references to the kit's docs.
 
@@ -44,9 +44,9 @@ Read `prompts/{curator}.md` in full — it's your role + output schema for the r
 
 ## 5. Gather inputs (read-only)
 
-Per the curator's required inputs (rot needs all of these; lint needs only the memory dir plus cheap existence checks, per its prompt):
-- `ls "$MEMORY_DIR"/*.md` and read each `project_*` / `reference_*` (skip `user_`/`feedback_` unless the curator asks).
-- Read `state/*.md` (decisions, blockers, current — whichever exist).
+Per the curator's required inputs (rot needs all of these; lint needs only the memory dir plus cheap existence checks, per its prompt). `state/`, `sessions/` and the project's `git log` belong to the context root, the directory you started in. They are never inside `$MEMORY_DIR`, so don't `cd` into the store:
+- `ls "$MEMORY_DIR"/*.md` and read `MEMORY.md` and each note. Take the type from the frontmatter, because filenames need no prefix. Skip `user` and `feedback` notes unless the curator asks.
+- Read the context root's `state/*.md` (decisions, blockers, current — whichever exist).
 - For rot, select session logs by filename date, ignoring modification times.
   Use the pass date in UTC and the 13 preceding dates. Read the listed files
   in order. An empty list is valid. Stop if date conversion fails.
