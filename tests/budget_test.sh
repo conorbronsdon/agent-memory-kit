@@ -143,6 +143,7 @@ expect_dir "$tmp/external store" "No memory directory at $HOME/.claude/projects/
 (
   AGENT_MEMORY_DIR="$tmp/local"
   export AGENT_MEMORY_DIR
-  expect_dir "$tmp/external store" "$tmp/local"
+  # Git Bash prints C:/..., which Git and Python can open whatever the name holds.
+  expect_dir "$tmp/external store" "$(cd "$tmp/local" && { pwd -W 2>/dev/null || pwd; })"
 )
 echo "ok - byte and line limits, directory priority and content-free reporting"

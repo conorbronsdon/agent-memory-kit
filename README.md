@@ -110,9 +110,9 @@ agent-memory-kit: scaffolding into /home/you/my-context
   wrote: memory/MEMORY.md
   wrote: memory/ARCHIVE.md
   wrote: memory/archive/.gitkeep
+  wrote: .gitignore (ignores /memory/)
   memory git: initialized + seeded (local-only, no remote)
   wrote: memory/.git/hooks/pre-push
-  wrote: .gitignore (ignores /memory/)
 
 Done. Next:
   1. Fill in CONTEXT.md (who you are + routing) and state/current.md.
@@ -127,7 +127,7 @@ Memory dir: /home/you/my-context/memory  (keep it local if it holds anything pri
 If the seed commit fails (for example, no git identity), `init.sh` exits with `seed commit failed` and leaves the memory repo initialized with its files staged. A re-run then stops with `memory git repository exists but has no seed commit`. Set your identity, make the commit yourself, then re-run to finish:
 
 ```bash
-git -C ~/my-context/memory commit -m "seed memory"
+(cd ~/my-context/memory && git commit -m "seed memory")
 ./init.sh --path ~/my-context
 ```
 

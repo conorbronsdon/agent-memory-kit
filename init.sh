@@ -82,6 +82,10 @@ installed_path() {
   esac
 }
 
+# A directory as Git for Windows can open it. Git Bash does not convert /c/...
+# arguments that contain an apostrophe or a bracket.
+native_path() { (CDPATH= cd -- "$1" && { pwd -W 2>/dev/null || pwd; }); }
+
 shell_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
 # Git blob id, ignoring CRLF, computed outside any repository's settings.
@@ -258,17 +262,19 @@ fi
 ignore_memory() {
   case "$MEMORY_DIR" in "$TARGET"/?*) ;; *) return 0 ;; esac
   rel=${MEMORY_DIR#"$TARGET"/}
-  if [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
+  # Empty only when the context is the root of its own repo. A repo further up
+  # does not count: its files and rules stop applying after a `git init` here.
+  prefix=$(cd "$TARGET" && git rev-parse --show-prefix 2>/dev/null) || prefix=none
+  if [ -z "$prefix" ] && [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
     echo "  NOTE: the context repo already tracks $rel. To stop tracking it and keep" >&2
-    echo "        the files: git --literal-pathspecs -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
+    echo "        the files: git --literal-pathspecs -C $(shell_quote "$(native_path "$TARGET")") rm -rf --cached -- $(shell_quote "$rel")" >&2
     echo "        then run init.sh again to add it to .gitignore." >&2
     return 0
   fi
-  # Trust an existing rule only from the context's own .gitignore. One from a repo
-  # further up, .git/info/exclude or your global settings can stop applying.
-  if ( cd "$TARGET" && git check-ignore -q -- "$rel" 2>/dev/null &&
-       git check-ignore -v -- "$rel" 2>/dev/null | grep -q '^\.gitignore:' &&
-       [ -z "$(git rev-parse --show-prefix)" ] ); then
+  # Trust an existing rule only from the context's own .gitignore. One from
+  # .git/info/exclude or your global settings is not shared with other copies.
+  if [ -z "$prefix" ] && ( cd "$TARGET" && git check-ignore -q -- "$rel" 2>/dev/null &&
+       git check-ignore -v -- "$rel" 2>/dev/null | grep -q '^\.gitignore:' ); then
     echo "  skip (already ignored): $rel/"
     return 0
   fi
@@ -344,7 +350,7 @@ fi
 
 if ( cd "$MEMORY_DIR" && git remote 2>/dev/null | grep -q . ); then
   echo "  WARNING: memory repo has a remote configured." >&2
-  echo "           If this memory is private, remove it: git -C '$MEMORY_DIR' remote remove <name>" >&2
+  echo "           If this memory is private, remove it: git -C $(shell_quote "$(native_path "$MEMORY_DIR")") remote remove <name>" >&2
 fi
 
 # --- next steps ------------------------------------------------------------
