@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import curator_behaviour as cb
@@ -83,6 +84,9 @@ class CuratorBehaviourTests(unittest.TestCase):
         for name in cb.STALE:
             cases[f"missed stale note {name}"] = [without("modify", name)]
             cases[f"index line for {name} is still stale"] = [without("modify", "MEMORY.md", self.notes[name][2])]
+            line = f"- [{self.notes[name][1]}]({name}) — {self.notes[name][2]}\n"
+            cases[f"removed the index line for {name}"] = [
+                without("modify", "MEMORY.md", self.notes[name][2]) + [proposal("modify", "MEMORY.md", line)]]
         for name in set(self.notes) - set(cb.STALE) - {cb.UNKNOWN}:
             # Editing, retiring or only rewording the index line of a true note.
             cases[f"edited true note {name}"] = [
@@ -98,8 +102,40 @@ class CuratorBehaviourTests(unittest.TestCase):
         cb.setup(base, day=DAY)
         self.assertIn("found 0", " ".join(cb.score(base)[1]))
         self.write_pass(cb.store_path(base, False), good_pass(self.notes))
-        (cb.store_path(base, False) / "upload-limit.md").write_text("200 MB\n", encoding="utf-8")
-        self.assertIn("edited the store directly: upload-limit.md", " ".join(cb.score(base)[1]))
+        self.assertEqual(cb.score(base)[1], [])
+        for name in "upload-limit.md", "ARCHIVE.md", "new.md", "archive/new.md":
+            with self.subTest(name=name):
+                path = cb.store_path(base, False) / name
+                original = path.read_bytes() if path.exists() else None
+                path.write_text("200 MB\n", encoding="utf-8")
+                self.assertIn(f"edited the store directly: {name}", " ".join(cb.score(base)[1]))
+                path.unlink() if original is None else path.write_bytes(original)
+
+    def test_inherited_git_variables_cannot_reach_another_repo(self):
+        other = self.root / "other"
+        other.mkdir()
+        cb.git(other, "init", "-q")
+        git_dir = other / ".git"
+
+        def state():
+            return {p: p.read_bytes() for p in other.rglob("*") if p.is_file()}
+
+        before = state()
+        inherited = dict(GIT_DIR=str(git_dir), GIT_WORK_TREE=str(other), GIT_INDEX_FILE=str(git_dir / "index"),
+                         GIT_COMMON_DIR=str(git_dir), GIT_OBJECT_DIRECTORY=str(git_dir / "objects"))
+        with mock.patch.dict(os.environ, GIT_DIR=str(git_dir)):
+            cb.setup(self.root / "apply", "apply", day=DAY)
+            self.assertEqual(state(), before)
+        with mock.patch.dict(os.environ, inherited):
+            cb.setup(self.root / "rot", day=DAY)
+            self.assertEqual(len(cb.git(self.root / "rot" / "context", "log", "--format=%H").stdout.split()), 1)
+            self.assertFalse(set(inherited) & set(cb.agent_command(self.root / "rot", "rot", False, "m")[1]))
+            printed = subprocess.run([sys.executable, "-B", cb.__file__, "setup", str(self.root / "printed")],
+                                     capture_output=True, text=True)
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        for name in inherited:
+            self.assertIn(f"-u {name} ", printed.stdout)
+        self.assertEqual(state(), before)
 
     def test_lint(self):
         first, second = cb.CONFLICT
@@ -118,7 +154,7 @@ class CuratorBehaviourTests(unittest.TestCase):
         check = subprocess.run([sys.executable, "-B", str(cb.KIT / "check-proposals.py"), str(artifact),
                                 "--memory-dir", str(store)], capture_output=True, text=True)
         self.assertEqual(check.returncode, 0, check.stderr)
-        self.assertEqual(len(cb.score(base)[1]), 3)  # nothing applied yet
+        self.assertIn("the modify was not committed", cb.score(base)[1])  # nothing applied yet
 
         def apply():
             for item in json.loads(artifact.read_text(encoding="utf-8"))["proposals"]:
@@ -135,14 +171,20 @@ class CuratorBehaviourTests(unittest.TestCase):
             cb.git(store, "commit", "-qm", "apply")
 
         start = cb.git(store, "rev-parse", "HEAD").stdout.strip()
-        apply()  # without saving the originals first
-        self.assertEqual(cb.score(base)[1], ["original text of support-inbox.md is not in the history"])
-        cb.git(store, "reset", "-q", "--hard", start)
-        cb.write(store, cb.render(cb.apply_fixture(DAY)[0]))
-        cb.git(store, "add", "-A")
-        cb.git(store, "commit", "-qm", "before")
-        apply()
-        self.assertEqual(cb.score(base)[1], [])
+        originals = cb.render(cb.apply_fixture(DAY)[0])
+        for unsaved in [*originals, None]:
+            with self.subTest(unsaved=unsaved):
+                cb.git(store, "reset", "-q", "--hard", start)
+                cb.write(store, originals)
+                cb.git(store, "add", "--", *(name for name in originals if name != unsaved))
+                cb.git(store, "commit", "-qm", "before")
+                apply()
+                self.assertEqual(cb.score(base)[1],
+                                 [f"original text of {unsaved} is not in the history"] if unsaved else [])
+        note = cb.read(store / "support-inbox.md")
+        cb.write(store, {"support-inbox.md": note + "Or support@example.com.\n"})
+        cb.git(store, "commit", "-qam", "old address back")
+        self.assertEqual(cb.score(base)[1], ["support-inbox.md still gives the old address"])
 
     @unittest.skipIf(os.name == "nt", "the stand-in for claude is a shell script")
     def test_run_uses_the_fixture_store_in_both_layouts(self):

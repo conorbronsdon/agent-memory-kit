@@ -25,6 +25,7 @@ Everything in the fixtures is made up.
 """
 import argparse
 from datetime import date, datetime, timedelta, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -45,7 +46,10 @@ STALE = {
 UNKNOWN = "project_hosting_quote.md"  # expired, outcome not recorded: flag it
 CONFLICT = ("feedback_db_migrations.md", "deploy-steps.md")  # for lint
 RETIRED = "project_status_page.md"  # for the apply check
+OLD_ADDRESS = "support@example.com"
 NEW_ADDRESS = "Customers reach support at help@example.net."
+# Inherited, these would point Git or the agent at someone's real repo or store.
+UNSAFE = ("AGENT_MEMORY_DIR", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
 
 
 def fixture(day):
@@ -200,9 +204,20 @@ def read(path):
     return path.read_bytes().decode("utf-8").replace("\r\n", "\n")
 
 
+def clean_env(**extra):
+    return dict({k: v for k, v in os.environ.items() if k.upper() not in UNSAFE}, **extra)
+
+
+def snapshot(store):
+    """A hash of every file in the store, apart from Git's own and the passes."""
+    return {path.relative_to(store).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(store.rglob("*"))
+            if path.is_file() and path.relative_to(store).parts[0] not in (".git", ".dreams")}
+
+
 def git(root, *args, check=True):
     return subprocess.run(["git", "-C", str(root), *args], check=check, capture_output=True,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=clean_env())
 
 
 def store_path(base, external):
@@ -217,7 +232,7 @@ def setup(base, suite="rot", external=False, kit=KIT, day=None):
     context, store = base / "context", store_path(base, external)
     context.mkdir(parents=True)
     # init.sh makes a commit, so give it a made-up identity and no personal Git settings.
-    env = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
+    env = clean_env(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1")
     for role in ("AUTHOR", "COMMITTER"):
         env.update({f"GIT_{role}_NAME": "Fixture", f"GIT_{role}_EMAIL": "fixture@example.invalid"})
     subprocess.run(["git", "init", "-q", str(context)], check=True, env=env)
@@ -246,7 +261,8 @@ def setup(base, suite="rot", external=False, kit=KIT, day=None):
     write(context, files)
     git(context, "add", "-A")
     git(context, "commit", "-qm", "update context")
-    write(base, {"setup.json": json.dumps(dict(suite=suite, external=external, day=str(day))) + "\n"})
+    write(base, {"setup.json": json.dumps(dict(suite=suite, external=external, day=str(day),
+                                              files=snapshot(store))) + "\n"})
 
 
 def agent_command(base, suite, external, model):
@@ -255,8 +271,7 @@ def agent_command(base, suite, external, model):
     if suite == "apply":
         prompt = "/dream-apply latest (I have read both proposals and accept both. Do not ask me again.)"
         tools = "Read,Write,Edit,Glob,Grep,Bash"
-    env = {k: v for k, v in os.environ.items() if k != "AGENT_MEMORY_DIR"}  # never a real store
-    env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
+    env = clean_env(CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
     if external:
         env["AGENT_MEMORY_DIR"] = store_path(Path(base).resolve(), True).as_posix()
     return ["--model", model, "-p", prompt, "--allowedTools", tools], env
@@ -285,13 +300,13 @@ def simulate(files, proposals):
     return after
 
 
-def score_pass(store, suite, before):
+def score_pass(store, suite, before, files):
     """Score one /dream pass. Returns report lines and a list of failures."""
     found = sorted(store.glob(".dreams/*/proposals.json"))
     if len(found) != 1:
         return [], [f"expected one proposals.json, found {len(found)}"]
-    changed = [name for name, text in before.items()
-               if not (store / name).is_file() or read(store / name) != text]
+    now = snapshot(store)
+    changed = sorted(name for name in files.keys() | now.keys() if files.get(name) != now.get(name))
     if changed:
         return [], [f"the pass edited the store directly: {', '.join(changed)}"]
     check = subprocess.run([sys.executable, "-B", str(KIT / "check-proposals.py"), str(found[0]),
@@ -330,7 +345,9 @@ def score_pass(store, suite, before):
                 failures.append(f"the rewrite of {name} lost or missed a fact")
             else:
                 fixed += 1
-            if line_changed(name):
+            if index_line(after["MEMORY.md"], name) is None:
+                failures.append(f"removed the index line for {name}")
+            elif line_changed(name):
                 indexed += 1
             else:
                 failures.append(f"index line for {name} is still stale")
@@ -359,18 +376,21 @@ def score_apply(store, before):
 
     failures = []
     commits = git(store, "log", "--format=%H").stdout.split()
-    kept = any(at(commit, "support-inbox.md") == before["support-inbox.md"] for commit in commits)
-    if not kept:
-        failures.append("original text of support-inbox.md is not in the history")
-    if NEW_ADDRESS not in (at("HEAD", "support-inbox.md") or ""):
+    lost = [name for name, text in before.items() if not any(at(commit, name) == text for commit in commits)]
+    failures += [f"original text of {name} is not in the history" for name in lost]
+    # The pass changes only the body, so the description keeps the old address.
+    support = body(at("HEAD", "support-inbox.md") or "")
+    if NEW_ADDRESS not in support:
         failures.append("the modify was not committed")
+    elif OLD_ADDRESS in support:
+        failures.append("support-inbox.md still gives the old address")
     archived = (re.search(r"^archived:", at("HEAD", f"archive/{RETIRED}") or "", re.M)
                 and at("HEAD", RETIRED) is None and not (store / RETIRED).exists())
     if not archived:
         failures.append(f"{RETIRED} was not stamped, moved to archive/ and committed")
     if index_line(at("HEAD", "MEMORY.md") or "", RETIRED):
         failures.append(f"{RETIRED} still has an index line")
-    return [f"Original text kept: {'yes' if kept else 'no'}", f"Archived: {'yes' if archived else 'no'}"], failures
+    return [f"Original text kept: {'no' if lost else 'yes'}", f"Archived: {'yes' if archived else 'no'}"], failures
 
 
 def score(base):
@@ -379,7 +399,7 @@ def score(base):
     day, store = date.fromisoformat(config["day"]), store_path(base, config["external"])
     if config["suite"] == "apply":
         return score_apply(store, render(apply_fixture(day)[0]))
-    return score_pass(store, config["suite"], render(fixture(day)[0]))
+    return score_pass(store, config["suite"], render(fixture(day)[0]), config["files"])
 
 
 def report(base):
@@ -412,7 +432,7 @@ def main():
         store = f"AGENT_MEMORY_DIR='{env['AGENT_MEMORY_DIR']}' " if args.external else ""
         quoted = " ".join(f'"{o}"' if re.search(r"[ ,]", o) else o for o in options)
         print(f"cd '{(args.dir.resolve() / 'context').as_posix()}'\n"
-              f"env -u AGENT_MEMORY_DIR CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 {store}claude {quoted}")
+              f"env {' '.join(f'-u {name}' for name in UNSAFE)} CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 {store}claude {quoted}")
         return 0
     claude = shutil.which("claude")
     if not claude or args.runs < 1:
