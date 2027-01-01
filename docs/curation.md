@@ -61,7 +61,8 @@ If Python 3.9+ is unavailable, check the same rules manually.
 
 To finish a pass you left with **Skip rest**, run `/dream-apply` on it again. It
 walks only the deferred proposals. Its check adds `--receipt "$DREAM_DIR/applied.json"`,
-which skips the store check for proposals that already have a decision.
+which skips the store check for every proposal that is not deferred. If you
+check by hand, compare only the deferred proposals with the store.
 
 - Check unique IDs, reasoning, nonblank evidence and confidence. Lint also names its check.
 - Use a single root Markdown filename. For a modification, include an exact,

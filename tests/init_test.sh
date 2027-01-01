@@ -123,6 +123,24 @@ git_env "$up/gitconfig" git -C "$up/context" add -A
 assert_eq "$(git_env "$up/gitconfig" git -C "$up/context" ls-files -- memory)" "" "a rule above the context left memory/ unprotected"
 echo "ok - a rule in a repo above the context does not replace its own"
 
+# The same goes for a repo above the context that tracks its notes.
+par="$TMP_ROOT/parent"; mkdir -p "$par/context/memory"; configure_identity "$par"
+git_env "$par/gitconfig" git -C "$par" init -q
+echo mine >"$par/context/memory/note.md"
+git_env "$par/gitconfig" git -C "$par" add context/memory/note.md
+run_init "$par" >/dev/null 2>&1
+grep -qxF '/memory/' "$par/context/.gitignore" || fail "a parent repo that tracks memory/ kept it out of .gitignore"
+echo "ok - a parent repo that tracks the notes does not stop the context's own rule"
+
+# Neither is a rule only this copy of the repo has, and a failed seed commit must
+# not leave the store unprotected.
+loc="$TMP_ROOT/local"; mkdir -p "$loc/context"; git config --file "$loc/gitconfig" user.useConfigOnly true
+git_env "$loc/gitconfig" git -C "$loc/context" init -q
+echo 'memory/' >>"$loc/context/.git/info/exclude"
+if run_init "$loc" >/dev/null 2>&1; then fail "seed commit should fail without an identity"; fi
+grep -qxF '/memory/' "$loc/context/.gitignore" || fail "a local exclude or a failed seed commit left memory/ out of .gitignore"
+echo "ok - .gitignore is written despite a local exclude and a failed seed commit"
+
 # Pattern characters in the folder name match literally, and a store outside
 # the context needs no rule.
 odd="$TMP_ROOT/odd"; mkdir -p "$odd/context"; configure_identity "$odd"
