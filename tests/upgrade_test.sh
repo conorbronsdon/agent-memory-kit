@@ -33,9 +33,13 @@ old_install() { # context directory, commands directory
   echo 'my note' > "$1/memory/project_note.md"
   echo 'retired' > "$1/memory/archive/old.md"
   echo '| 2026-11-01 | row |' > "$1/memory/ARCHIVE.md"
-  git -C "$1/memory" init -q
-  git -C "$1/memory" add -A
-  git -C "$1/memory" -c user.name=T -c user.email=t@example.invalid commit -qm notes
+  # cd, because Git Bash does not convert a path with an apostrophe for git -C.
+  (
+    cd "$1/memory"
+    git init -q
+    git add -A
+    git -c user.name=T -c user.email=t@example.invalid commit -qm notes
+  )
   echo 'uncommitted line' >> "$1/memory/project_note.md"
 }
 
@@ -82,7 +86,8 @@ echo "ok - second run changes nothing, and deleting an edited file accepts the n
 
 echo 'dotfiles' > "$tmp/dotfile"
 rm "$ctx/.claude/commands/end.md"
-ln -s "$tmp/dotfile" "$ctx/.claude/commands/end.md"
+# Git Bash's ln -s makes a copy unless told otherwise. Other systems ignore MSYS.
+MSYS="${MSYS:-} winsymlinks:sys" ln -s "$tmp/dotfile" "$ctx/.claude/commands/end.md"
 upgrade --path "$ctx"
 test "$(cat "$tmp/dotfile")" = dotfiles || fail "upgrade wrote through a link"
 test -L "$ctx/.claude/commands/end.md" || fail "upgrade replaced a link"

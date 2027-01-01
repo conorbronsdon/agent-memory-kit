@@ -72,7 +72,9 @@ if [ "$print_dir" -eq 1 ]; then
     echo "No memory directory at $dir" >&2
     exit 2
   fi
-  (CDPATH= cd -- "$dir" && pwd)
+  # Git Bash does not convert a /c/... argument that contains an apostrophe or a
+  # bracket, so Git and Python could not open it. pwd -W prints C:/... there.
+  (CDPATH= cd -- "$dir" && { pwd -W 2>/dev/null || pwd; })
   exit
 fi
 

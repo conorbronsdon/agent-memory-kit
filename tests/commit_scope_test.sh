@@ -5,7 +5,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 base=$(mktemp -d)
 trap 'rm -rf "$base"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-MEMORY_DIR="$base/memory store"
+# Resolve the store as the commands do. Its name has a space and an apostrophe.
+mkdir "$base/Kit's memory store"
+MEMORY_DIR=$(sh "$root/check-memory.sh" --print-dir "$base/Kit's memory store")
 git init -q "$MEMORY_DIR"
 git -C "$MEMORY_DIR" config user.name "Fixture"
 git -C "$MEMORY_DIR" config user.email fixture@example.invalid

@@ -241,3 +241,21 @@ value=$(sh -c "$line"'
 printf "%s" "$AGENT_MEMORY_DIR"')
 assert_eq "$value" "$quoted" "printed export did not preserve a quoted path"
 echo "ok - copyable export preserves spaces and apostrophes"
+
+# The printed Git commands must run as shown, also from a folder with an apostrophe.
+ctx="$TMP_ROOT/quoted/Kit's context"
+mkdir "$ctx"
+in_quoted() { (cd "$ctx" && git_env "$TMP_ROOT/quoted/gitconfig" "$@"); }
+in_quoted git init -q
+mkdir "$ctx/memory"; echo mine >"$ctx/memory/note.md"
+in_quoted git add memory/note.md
+git_env "$TMP_ROOT/quoted/gitconfig" sh "$ROOT/init.sh" --path "$ctx" >/dev/null 2>"$TMP_ROOT/quoted/error"
+sh -c "$(sed -n 's/^ *the files: //p' "$TMP_ROOT/quoted/error")" >/dev/null || fail "printed untrack command does not run for a path with an apostrophe"
+assert_eq "$(in_quoted git ls-files)" "" "printed untrack command left memory/ tracked"
+(cd "$ctx/memory" && git remote add origin https://example.invalid/repo.git)
+git_env "$TMP_ROOT/quoted/gitconfig" sh "$ROOT/init.sh" --path "$ctx" >/dev/null 2>"$TMP_ROOT/quoted/error"
+command=$(sed -n 's/^ *If this memory is private, remove it: \(.*\) <name>$/\1 origin/p' "$TMP_ROOT/quoted/error")
+test -n "$command" || fail "remote warning has no command"
+sh -c "$command" || fail "printed remote command does not run for a path with an apostrophe"
+assert_eq "$(cd "$ctx/memory" && git remote)" "" "printed remote command left the remote"
+echo "ok - printed Git commands run for a path with an apostrophe"

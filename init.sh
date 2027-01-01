@@ -82,6 +82,10 @@ installed_path() {
   esac
 }
 
+# A directory as Git for Windows can open it. Git Bash does not convert /c/...
+# arguments that contain an apostrophe or a bracket.
+native_path() { (CDPATH= cd -- "$1" && { pwd -W 2>/dev/null || pwd; }); }
+
 shell_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
 # Git blob id, ignoring CRLF, computed outside any repository's settings.
@@ -304,7 +308,7 @@ fi
 
 if ( cd "$MEMORY_DIR" && git remote 2>/dev/null | grep -q . ); then
   echo "  WARNING: memory repo has a remote configured." >&2
-  echo "           If this memory is private, remove it: git -C '$MEMORY_DIR' remote remove <name>" >&2
+  echo "           If this memory is private, remove it: git -C $(shell_quote "$(native_path "$MEMORY_DIR")") remote remove <name>" >&2
 fi
 
 # --- 5. keep the memory repo out of a surrounding context repo -------------
@@ -316,7 +320,7 @@ ignore_memory() {
   rel=${MEMORY_DIR#"$TARGET"/}
   if [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
     echo "  NOTE: the context repo already tracks $rel. To stop tracking it and keep" >&2
-    echo "        the files: git --literal-pathspecs -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
+    echo "        the files: git --literal-pathspecs -C $(shell_quote "$(native_path "$TARGET")") rm -rf --cached -- $(shell_quote "$rel")" >&2
     echo "        then run init.sh again to add it to .gitignore." >&2
     return 0
   fi

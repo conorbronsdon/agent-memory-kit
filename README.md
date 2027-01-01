@@ -127,7 +127,7 @@ Memory dir: /home/you/my-context/memory  (keep it local if it holds anything pri
 If the seed commit fails (for example, no git identity), `init.sh` exits with `seed commit failed` and leaves the memory repo initialized with its files staged. A re-run then stops with `memory git repository exists but has no seed commit`. Set your identity, make the commit yourself, then re-run to finish:
 
 ```bash
-git -C ~/my-context/memory commit -m "seed memory"
+(cd ~/my-context/memory && git commit -m "seed memory")
 ./init.sh --path ~/my-context
 ```
 
