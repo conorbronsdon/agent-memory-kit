@@ -92,10 +92,25 @@ def check_live(item, root, planned):
     return None
 
 
+def deferred_ids(path, ids):
+    """Ids a previous review put off, from its applied.json receipt."""
+    try:
+        decisions = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)["decisions"]
+        decided = {d["id"].strip(): d["decision"] for d in decisions}
+        if len(decided) != len(decisions) or not all(map(present, decided.values())):
+            raise ValueError
+    except (ValueError, OSError, RecursionError, KeyError, TypeError, AttributeError):
+        sys.exit("Expected a readable receipt with one decision per proposal id")
+    if set(decided) != ids:
+        sys.exit("The receipt and the proposals list different ids")
+    return {i for i, decision in decided.items() if decision == "deferred"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("artifact", type=Path)
     parser.add_argument("--memory-dir", type=Path, help="also check against the live store")
+    parser.add_argument("--receipt", type=Path, help="applied.json of an earlier review: check only the proposals it deferred against the live store")
     args = parser.parse_args()
     try:
         data = json.loads(args.artifact.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
@@ -106,10 +121,11 @@ def main():
     if args.memory_dir and not args.memory_dir.is_dir():
         sys.exit("Memory directory unavailable")
     ids, planned = set(), {}
+    errors = [check_item(item, ids, data["curator"]) for item in data["proposals"]]
+    todo = deferred_ids(args.receipt, ids) if args.receipt and not any(errors) else ids
     failed = False
-    for number, item in enumerate(data["proposals"], 1):
-        error = check_item(item, ids, data["curator"])
-        if not error and args.memory_dir:
+    for number, (item, error) in enumerate(zip(data["proposals"], errors), 1):
+        if not error and args.memory_dir and item["id"].strip() in todo:
             try:
                 error = check_live(item, args.memory_dir, planned)
             except (OSError, ValueError):
@@ -120,7 +136,8 @@ def main():
     if failed:
         return 1
     mode = "structure and live targets" if args.memory_dir else "structure only"
-    print(f"Checked {len(data['proposals'])} proposal(s), {mode}. Human review required.")
+    scope = f", {len(todo)} deferred" if args.receipt else ""
+    print(f"Checked {len(data['proposals'])} proposal(s){scope}, {mode}. Human review required.")
     return 0
 
 

@@ -20,9 +20,9 @@ class ProposalTests(unittest.TestCase):
                          current_excerpt="private", proposed_excerpt="", confidence="medium",
                          evidence=["private input"], reasoning="private reason")
 
-    def run_check(self, path, root):
+    def run_check(self, path, root, *extra):
         result = subprocess.run([sys.executable, KIT / "check-proposals.py", path,
-                                 "--memory-dir", root], text=True, capture_output=True)
+                                 "--memory-dir", root, *extra], text=True, capture_output=True)
         self.assertNotIn("private", result.stdout + result.stderr)
         self.assertNotIn("Traceback", result.stderr)
         return result
@@ -67,6 +67,33 @@ class ProposalTests(unittest.TestCase):
         self.assertIn("stale", self.check(self.item).stderr)
         self.note.write_text("private private", encoding="utf-8")
         self.assertIn("ambiguous", self.check(self.item).stderr)
+
+    def test_reopened_pass_checks_only_deferred_proposals(self):
+        applied = dict(self.item, id="applied", current_excerpt="text that was replaced")
+        path = self.root / "proposals.json"
+        path.write_text(json.dumps(dict(curator="rot", proposals=[applied, self.item])), encoding="utf-8")
+        receipt = self.root / "applied.json"
+
+        def reopen(*decisions):
+            receipt.write_text(json.dumps(dict(decisions=[dict(id=i, decision=d) for i, d in decisions])),
+                               encoding="utf-8")
+            return self.run_check(path, self.root, "--receipt", receipt)
+
+        self.assertIn("Proposal 1: stale", self.run_check(path, self.root).stderr)
+        result = reopen(("applied", "accepted"), ("test-1", "deferred"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("2 proposal(s), 1 deferred", result.stdout)
+        self.note.write_text("updated", encoding="utf-8")
+        result = reopen(("applied", "accepted"), ("test-1", "deferred"))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, "Proposal 2: stale excerpt\n")
+        for bad in [[("applied", "accepted")], [("applied", "accepted"), ("test-1", "")],
+                    [("applied", "accepted"), ("test-1", "deferred"), ("other", "deferred")],
+                    [("applied", "accepted"), ("test-1", "deferred"), ("test-1", "accepted")]]:
+            with self.subTest(bad=bad):
+                self.assertEqual(reopen(*bad).returncode, 1)
+        receipt.write_text("{}", encoding="utf-8")
+        self.assertEqual(self.run_check(path, self.root, "--receipt", receipt).returncode, 1)
 
     def test_archive_collision_and_add(self):
         archive = dict(self.item, action="archive", evidence=["one", "one "])

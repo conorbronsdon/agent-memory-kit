@@ -112,6 +112,7 @@ agent-memory-kit: scaffolding into /home/you/my-context
   wrote: memory/archive/.gitkeep
   memory git: initialized + seeded (local-only, no remote)
   wrote: memory/.git/hooks/pre-push
+  wrote: .gitignore (ignores /memory/)
 
 Done. Next:
   1. Fill in CONTEXT.md (who you are + routing) and state/current.md.
@@ -155,8 +156,9 @@ If you'd rather wire it yourself:
 1. Copy `commands/*.md` into your project's `.claude/commands/` (or `~/.claude/commands/` for global).
 2. Copy `prompts/*.md` (the curator prompts) into the project root's `prompts/` (where `/dream` reads them).
 3. Scaffold your context from `context-starter/` (see [Quickstart](#quickstart)).
-4. Copy `docs/memory-format.md`, `docs/curation.md` and `check-memory.sh` into `.agent-memory-kit/` in the context root.
+4. Copy `docs/memory-format.md`, `docs/curation.md`, `check-memory.sh` and `check-proposals.py` into `.agent-memory-kit/` in the context root.
 5. Point the kit at a memory directory (see [Memory directory resolution](#memory-directory-resolution)).
+6. If the context is a Git repo with `memory/` inside it, add `/memory/` to its `.gitignore`. Otherwise `git add -A` records `memory/` as an embedded repository.
 
 Portable beyond Claude Code: the commands are plain markdown instruction files. Any agent runner that can execute a prompt-as-procedure can run them.
 
@@ -224,6 +226,8 @@ Claude Code keeps one store per Git repository, so subdirectories and linked wor
 Set `$AGENT_MEMORY_DIR` yourself if you moved the store with Claude Code's `autoMemoryDirectory` setting, or renamed it with `CLAUDE_CODE_PROJECT_DIR_NAME` (the kit reads neither), or if the encoded path is longer than 200 characters.
 
 `/end` commits the notes it saves to the memory repo. `/dream-apply` commits any still-uncommitted note before editing it, so a revert brings back the original text.
+
+When `memory/` sits inside your context, `init.sh` adds it to the context's `.gitignore`, so a context repo doesn't record it as an embedded repository. `--upgrade` doesn't edit `.gitignore`. On an older install, run `init.sh` again without `--upgrade`, with the same options you first used: it leaves existing files alone and adds the line.
 
 Keep the memory repo **local-only** if it holds anything private. No remote. The dream commands are told never to push, and `init.sh` installs a `pre-push` hook that blocks pushes from the memory repo (bypassable with `--no-verify`).
 

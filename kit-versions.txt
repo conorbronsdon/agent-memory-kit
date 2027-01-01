@@ -27,6 +27,7 @@ c382097e6ddeb389deae9cdac6e26d10c33708f0 commands/dream-apply.md
 dc40d39359c902c194a379e11cddfab2153f4cb0 commands/dream-apply.md
 ad052cfeb6799fc476b967f92c9da29cef7096ff commands/dream-apply.md
 3fbc38046e2c25eaf4c7ad61a9d35e632f043b5c commands/dream-apply.md
+eaf7dbd03dcb30ce2eb44b50ef85ee0ef09bc7ed commands/dream-apply.md
 7e221f6a8368d1cee99825a3548be2bd5f5e009b prompts/rot.md
 b27a34c710a01f16ccd607532c830813afdce7af prompts/rot.md
 fd4ce913cf2b566e7c83622281e42050d6e94ead prompts/rot.md
@@ -41,9 +42,11 @@ bd63bcb2efe7fd402b258a5502424e154240ed01 docs/curation.md
 019fc6382235673926d624e4dc870b817fac259b docs/curation.md
 cd156accb38bf8cbd8eefe1455659aca9e620a50 docs/curation.md
 0a95e1490c501f51c491fadfcc859a8f0ee987b7 docs/curation.md
+645f6cec6744fa2dd0baef74e2050dfde1cdba07 docs/curation.md
 7c4aa6d69ef87932b082ea9cffc21dbd633b986e check-memory.sh
 21110f1da28c26f5875545084fbf5513913e72ef check-memory.sh
 c9b3f2fd6a8ad3fe88a56af3750db53b589cc5dd check-memory.sh
 2bf705daf869b0d759b1d85c177995ce2e8c57af check-memory.sh
 c1d18913aa5f5cb39e674cb418d3d69b65292d38 check-memory.sh
 a13554cd70c511831b5b7db54a8684d1152dda66 check-proposals.py
+d1b4a4b023db62537bb70437529b2e3e13a051aa check-proposals.py

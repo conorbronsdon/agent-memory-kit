@@ -75,6 +75,53 @@ test "$(git_env "$TMP_ROOT/nested/gitconfig" git -C "$TMP_ROOT/nested/context/me
 assert_eq "$(git_env "$TMP_ROOT/nested/gitconfig" git -C "$TMP_ROOT/nested/context" rev-parse HEAD)" "$OUTER_HEAD" "installer changed the outer repository HEAD"
 echo "ok - memory nested under a context repository gets its own repository"
 
+# The context repo must not pick memory/ up as an embedded repository.
+in_ctx() { git_env "$TMP_ROOT/nested/gitconfig" git -C "$TMP_ROOT/nested/context" "$@"; }
+in_ctx add -A
+assert_eq "$(in_ctx ls-files -s | grep -c '^160000' || true)" 0 "context repo recorded memory/ as an embedded repository"
+assert_eq "$(in_ctx ls-files -- memory)" "" "context repo tracks memory files"
+assert_eq "$(cat "$TMP_ROOT/nested/context/.gitignore")" "/memory/" "unexpected .gitignore"
+run_init "$TMP_ROOT/nested" >"$TMP_ROOT/nested/output"
+assert_eq "$(cat "$TMP_ROOT/nested/context/.gitignore")" "/memory/" "rerun changed .gitignore"
+echo "ok - a context repo ignores memory/, once"
+
+# Before git init: the line is there already. An edited file keeps its content.
+ign="$TMP_ROOT/ignore"; mkdir -p "$ign/context"; configure_identity "$ign"
+printf 'mine\r\nlast line' >"$ign/context/.gitignore"
+run_init "$ign" >/dev/null
+printf 'mine\r\nlast line\n/memory/\n' >"$ign/want"
+cmp -s "$ign/want" "$ign/context/.gitignore" || fail "existing .gitignore was not preserved"
+run_init "$ign" >/dev/null
+cmp -s "$ign/want" "$ign/context/.gitignore" || fail "rerun outside Git duplicated the line"
+echo "ok - existing .gitignore content is kept, with or without a context repo"
+
+# A rule the user already has is enough, and a tracked memory/ is only reported.
+has="$TMP_ROOT/hasrule"; mkdir -p "$has/context"; configure_identity "$has"
+git_env "$has/gitconfig" git -C "$has/context" init -q
+echo 'memory' >"$has/context/.gitignore"
+run_init "$has" >/dev/null
+assert_eq "$(cat "$has/context/.gitignore")" memory "added a redundant ignore rule"
+rm "$has/context/.gitignore"
+git_env "$has/gitconfig" git -C "$has/context" add -A 2>/dev/null
+run_init "$has" >/dev/null 2>"$has/error"
+grep -q 'already tracks memory' "$has/error" || fail "tracked memory/ was not reported"
+test ! -e "$has/context/.gitignore" || fail "wrote an ignore rule for a tracked path"
+sh -c "$(sed -n 's/^ *the files: //p' "$has/error")" >/dev/null || fail "printed untrack command does not run"
+test -f "$has/context/memory/MEMORY.md" || fail "printed untrack command removed files"
+run_init "$has" >/dev/null
+assert_eq "$(cat "$has/context/.gitignore")" /memory/ "rerun after untracking did not add the rule"
+echo "ok - existing rules and already tracked stores are respected"
+
+# Pattern characters in the folder name match literally, and a store outside
+# the context needs no rule.
+odd="$TMP_ROOT/odd"; mkdir -p "$odd/context"; configure_identity "$odd"
+git_env "$odd/gitconfig" git -C "$odd/context" init -q
+git_env "$odd/gitconfig" sh "$ROOT/init.sh" --path "$odd/context" --memory-dir "$odd/context/my [a] notes" >/dev/null
+git_env "$odd/gitconfig" git -C "$odd/context" check-ignore -q -- 'my [a] notes' || fail "odd folder name is not ignored"
+mkdir "$odd/context/my a notes"
+if git_env "$odd/gitconfig" git -C "$odd/context" check-ignore -q -- 'my a notes'; then fail "ignore rule matched another folder"; fi
+echo "ok - folder names with pattern characters are matched literally"
+
 mkdir -p "$TMP_ROOT/worktree/source"; configure_identity "$TMP_ROOT/worktree"
 git_env "$TMP_ROOT/worktree/gitconfig" git -C "$TMP_ROOT/worktree/source" init -q
 printf 'base\n' >"$TMP_ROOT/worktree/source/base.txt"
@@ -114,6 +161,7 @@ ABSMEM="$(CDPATH= cd -- "$TMP_ROOT/absmem" && pwd)/memory store"
 git_env "$TMP_ROOT/absmem/gitconfig" sh "$ROOT/init.sh" --path "$TMP_ROOT/absmem/context" --memory-dir "$ABSMEM" >"$TMP_ROOT/absmem/output"
 assert_eq "$(sed -n 's/^  2\. If memory lives outside this repo, export AGENT_MEMORY_DIR=//p' "$TMP_ROOT/absmem/output")" "'$ABSMEM'" "absolute --memory-dir export changed"
 test "$(git_env "$TMP_ROOT/absmem/gitconfig" git -C "$ABSMEM" rev-list --count HEAD)" = 1 || fail "absolute --memory-dir was not seeded"
+test ! -e "$TMP_ROOT/absmem/context/.gitignore" || fail "external memory dir added an ignore rule"
 echo "ok - absolute --memory-dir is printed unchanged"
 
 mkdir -p "$TMP_ROOT/prepush"; configure_identity "$TMP_ROOT/prepush"
