@@ -227,7 +227,7 @@ Set `$AGENT_MEMORY_DIR` yourself if you moved the store with Claude Code's `auto
 
 `/end` commits the notes it saves to the memory repo. `/dream-apply` commits any still-uncommitted note before editing it, so a revert brings back the original text.
 
-When `memory/` sits inside your context, `init.sh` adds it to the context's `.gitignore`, so a context repo doesn't record it as an embedded repository. `--upgrade` doesn't edit `.gitignore`. On an older install, run `init.sh` again without `--upgrade`, with the same options you first used: it leaves existing files alone and adds the line.
+When `memory/` sits inside your context, `init.sh` adds it to the context's `.gitignore`, so a context repo doesn't record it as an embedded repository. `--upgrade` doesn't edit `.gitignore`. On an older install, run `init.sh` again without `--upgrade`, with the same options you first used: it leaves existing files alone and adds the line. If your context repo already tracks `memory/`, it prints a command to untrack it instead. Run that, then run `init.sh` once more.
 
 Keep the memory repo **local-only** if it holds anything private. No remote. The dream commands are told never to push, and `init.sh` installs a `pre-push` hook that blocks pushes from the memory repo (bypassable with `--no-verify`).
 

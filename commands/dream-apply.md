@@ -23,7 +23,12 @@ Resolve `$MEMORY_DIR` once for this session. From the context root run `sh .agen
 
 Read `proposals.json` and `REPORT.md`. Stop if either is missing.
 
-If the directory already has an `applied.json` receipt, this pass was reviewed before. List the ids it marks `deferred`. If there are none, say the pass is finished and stop. Otherwise tell the user how many are left and **reopen** the pass: walk only those ids in step 4 and never reapply the others. A receipt from an older pass may use other words: agree with the user which decision each one means and correct the receipt first, never assume a proposal is finished. If the receipt has uncommitted changes, stop and surface it, because an earlier apply did not finish.
+If the directory already has an `applied.json` receipt, this pass was reviewed before. Check in this order:
+
+1. If the receipt has uncommitted changes, or was never committed, stop and surface it: an earlier apply did not finish.
+2. If a proposal has no decision, or one other than `accepted`, `edited`, `rejected`, `reviewed` or `deferred`, agree with the user what it means and correct the receipt. Never assume a proposal is finished.
+3. If no id is `deferred`, say the pass is finished and stop.
+4. Otherwise tell the user how many are left and **reopen** the pass: walk only the `deferred` ids in step 4 and never reapply the others.
 
 Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched.
 

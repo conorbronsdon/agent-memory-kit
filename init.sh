@@ -316,7 +316,7 @@ ignore_memory() {
   rel=${MEMORY_DIR#"$TARGET"/}
   if [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
     echo "  NOTE: the context repo already tracks $rel. To stop tracking it and keep" >&2
-    echo "        the files: git -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
+    echo "        the files: git --literal-pathspecs -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
     echo "        then run init.sh again to add it to .gitignore." >&2
     return 0
   fi

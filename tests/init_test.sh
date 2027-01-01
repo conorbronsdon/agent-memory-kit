@@ -131,6 +131,15 @@ git_env "$odd/gitconfig" sh "$ROOT/init.sh" --path "$odd/context" --memory-dir "
 git_env "$odd/gitconfig" git -C "$odd/context" check-ignore -q -- 'my [a] notes' || fail "odd folder name is not ignored"
 mkdir "$odd/context/my a notes"
 if git_env "$odd/gitconfig" git -C "$odd/context" check-ignore -q -- 'my a notes'; then fail "ignore rule matched another folder"; fi
+rm "$odd/context/.gitignore"
+rmdir "$odd/context/my a notes"; echo other >"$odd/context/my a notes"
+# The context tracks the store's files, added before the store was its own repo
+mv "$odd/context/my [a] notes/.git" "$odd/store.git"
+git_env "$odd/gitconfig" git -C "$odd/context" add -A 2>/dev/null
+mv "$odd/store.git" "$odd/context/my [a] notes/.git"
+git_env "$odd/gitconfig" sh "$ROOT/init.sh" --path "$odd/context" --memory-dir "$odd/context/my [a] notes" >/dev/null 2>"$odd/error"
+git_env "$odd/gitconfig" sh -c "$(sed -n 's/^ *the files: //p' "$odd/error")" >/dev/null || fail "printed untrack command does not run for an odd folder name"
+assert_eq "$(git_env "$odd/gitconfig" git -C "$odd/context" ls-files | grep notes)" "my a notes" "untrack command touched another path"
 echo "ok - folder names with pattern characters are matched literally"
 
 mkdir -p "$TMP_ROOT/worktree/source"; configure_identity "$TMP_ROOT/worktree"

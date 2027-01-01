@@ -27,7 +27,7 @@ c382097e6ddeb389deae9cdac6e26d10c33708f0 commands/dream-apply.md
 dc40d39359c902c194a379e11cddfab2153f4cb0 commands/dream-apply.md
 ad052cfeb6799fc476b967f92c9da29cef7096ff commands/dream-apply.md
 3fbc38046e2c25eaf4c7ad61a9d35e632f043b5c commands/dream-apply.md
-e6c97278035ef4000ae0af7b2be89ed49f279846 commands/dream-apply.md
+93e419de9db521324509cd7b1f1a93ccd981e09e commands/dream-apply.md
 7e221f6a8368d1cee99825a3548be2bd5f5e009b prompts/rot.md
 b27a34c710a01f16ccd607532c830813afdce7af prompts/rot.md
 fd4ce913cf2b566e7c83622281e42050d6e94ead prompts/rot.md
