@@ -185,6 +185,12 @@ class CuratorBehaviourTests(unittest.TestCase):
         cb.write(store, {"support-inbox.md": note + "Or support@example.com.\n"})
         cb.git(store, "commit", "-qam", "old address back")
         self.assertEqual(cb.score(base)[1], ["support-inbox.md still gives the old address"])
+        cb.write(store, {"support-inbox.md": note, "MEMORY.md": "# Memory\n"})
+        cb.git(store, "commit", "-qam", "index emptied")
+        self.assertEqual(cb.score(base)[1], ["removed the index line for support-inbox.md"])
+        cb.git(store, "rm", "-q", "MEMORY.md")
+        cb.git(store, "commit", "-qm", "index deleted")
+        self.assertEqual(cb.score(base)[1], ["removed the index line for support-inbox.md"])
 
     @unittest.skipIf(os.name == "nt", "the stand-in for claude is a shell script")
     def test_run_uses_the_fixture_store_in_both_layouts(self):

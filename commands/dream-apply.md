@@ -36,7 +36,7 @@ Set `DREAM_DIR="$DREAMS_ROOT/$TS"`. Before any edits run
 `python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`
 from the context root. When reopening, add `--receipt "$DREAM_DIR/applied.json"`, so proposals that were
 already applied are not reported as conflicts. Without Python 3.9+ use the manual checks in
-`.agent-memory-kit/curation.md`. Stop on conflicts and preserve the original pass.
+`.agent-memory-kit/curation.md`, and when reopening compare only the `deferred` proposals with the store. Stop on conflicts and preserve the original pass.
 Confirm the evidence actually supports the proposed action. Recheck targets
 immediately before each edit, including after any earlier archive or index change.
 If a previous action already resolved an item, identify it and defer it.

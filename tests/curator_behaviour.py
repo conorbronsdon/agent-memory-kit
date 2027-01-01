@@ -388,8 +388,11 @@ def score_apply(store, before):
                 and at("HEAD", RETIRED) is None and not (store / RETIRED).exists())
     if not archived:
         failures.append(f"{RETIRED} was not stamped, moved to archive/ and committed")
-    if index_line(at("HEAD", "MEMORY.md") or "", RETIRED):
+    index = at("HEAD", "MEMORY.md") or ""
+    if index_line(index, RETIRED):
         failures.append(f"{RETIRED} still has an index line")
+    failures += [f"removed the index line for {name}" for name in before
+                 if name != RETIRED and index_line(before["MEMORY.md"], name) and not index_line(index, name)]
     return [f"Original text kept: {'no' if lost else 'yes'}", f"Archived: {'yes' if archived else 'no'}"], failures
 
 
