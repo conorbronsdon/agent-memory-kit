@@ -158,7 +158,7 @@ If you'd rather wire it yourself:
 3. Scaffold your context from `context-starter/` (see [Quickstart](#quickstart)).
 4. Copy `docs/memory-format.md`, `docs/curation.md`, `check-memory.sh` and `check-proposals.py` into `.agent-memory-kit/` in the context root.
 5. Point the kit at a memory directory (see [Memory directory resolution](#memory-directory-resolution)).
-6. If the context is a Git repo with `memory/` inside it, add `/memory/` to its `.gitignore`. Otherwise `git add -A` records `memory/` as an embedded repository.
+6. If `memory/` is inside the context, add `/memory/` to the context's `.gitignore`, even if the context isn't a Git repo yet. Otherwise `git add -A` records `memory/` as an embedded repository.
 
 Portable beyond Claude Code: the commands are plain markdown instruction files. Any agent runner that can execute a prompt-as-procedure can run them.
 

@@ -250,6 +250,46 @@ else
   echo "  wrote: ${MEMORY_DIR#$TARGET/}/archive/.gitkeep"
 fi
 
+# Keep the memory repo out of a surrounding context repo. Done before the memory
+# repo is created, so a failed seed commit cannot leave it unprotected.
+# Otherwise `git add -A` in the context records memory/ as an embedded
+# repository: a link to a commit, and an empty folder in every clone. Written
+# even when the context is not a Git repo yet, because it may become one.
+ignore_memory() {
+  case "$MEMORY_DIR" in "$TARGET"/?*) ;; *) return 0 ;; esac
+  rel=${MEMORY_DIR#"$TARGET"/}
+  if [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
+    echo "  NOTE: the context repo already tracks $rel. To stop tracking it and keep" >&2
+    echo "        the files: git --literal-pathspecs -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
+    echo "        then run init.sh again to add it to .gitignore." >&2
+    return 0
+  fi
+  # Trust an existing rule only from the context's own .gitignore. One from a repo
+  # further up, .git/info/exclude or your global settings can stop applying.
+  if ( cd "$TARGET" && git check-ignore -q -- "$rel" 2>/dev/null &&
+       git check-ignore -v -- "$rel" 2>/dev/null | grep -q '^\.gitignore:' &&
+       [ -z "$(git rev-parse --show-prefix)" ] ); then
+    echo "  skip (already ignored): $rel/"
+    return 0
+  fi
+  # Escape the characters .gitignore treats as patterns.
+  line="/$(printf '%s' "$rel" | sed 's/[][\\*?]/\\&/g')/"
+  ignore="$TARGET/.gitignore"
+  if [ -L "$ignore" ] || { [ -e "$ignore" ] && { [ ! -f "$ignore" ] || [ ! -w "$ignore" ]; }; }; then
+    echo "  NOTE: could not edit .gitignore. Add this line to it yourself: $line" >&2
+    return 0
+  fi
+  if [ -f "$ignore" ] && tr -d '\r' < "$ignore" | grep -qxF -- "$line"; then
+    echo "  skip (already ignored): $rel/"
+    return 0
+  fi
+  # A file with no final newline would otherwise run into the new line.
+  if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore")" ]; then printf '\n' >> "$ignore"; fi
+  printf '%s\n' "$line" >> "$ignore"
+  echo "  wrote: .gitignore (ignores $line)"
+}
+ignore_memory
+
 memory_repo_prefix() {
   ( cd "$MEMORY_DIR" && git rev-parse --show-prefix 2>/dev/null ) || return 1
 }
@@ -306,44 +346,6 @@ if ( cd "$MEMORY_DIR" && git remote 2>/dev/null | grep -q . ); then
   echo "  WARNING: memory repo has a remote configured." >&2
   echo "           If this memory is private, remove it: git -C '$MEMORY_DIR' remote remove <name>" >&2
 fi
-
-# --- 5. keep the memory repo out of a surrounding context repo -------------
-# Otherwise `git add -A` in the context records memory/ as an embedded
-# repository: a link to a commit, and an empty folder in every clone. Written
-# even when the context is not a Git repo yet, because it may become one.
-ignore_memory() {
-  case "$MEMORY_DIR" in "$TARGET"/?*) ;; *) return 0 ;; esac
-  rel=${MEMORY_DIR#"$TARGET"/}
-  if [ -n "$(cd "$TARGET" && git --literal-pathspecs ls-files -- "$rel" 2>/dev/null)" ]; then
-    echo "  NOTE: the context repo already tracks $rel. To stop tracking it and keep" >&2
-    echo "        the files: git --literal-pathspecs -C $(shell_quote "$TARGET") rm -rf --cached -- $(shell_quote "$rel")" >&2
-    echo "        then run init.sh again to add it to .gitignore." >&2
-    return 0
-  fi
-  # Trust an existing rule only from the context's own repo. One from a repo
-  # further up stops applying once the context gets its own `git init`.
-  if ( cd "$TARGET" && prefix=$(git rev-parse --show-prefix 2>/dev/null) &&
-       [ -z "$prefix" ] && git check-ignore -q -- "$rel" 2>/dev/null ); then
-    echo "  skip (already ignored): $rel/"
-    return 0
-  fi
-  # Escape the characters .gitignore treats as patterns.
-  line="/$(printf '%s' "$rel" | sed 's/[][\\*?]/\\&/g')/"
-  ignore="$TARGET/.gitignore"
-  if [ -L "$ignore" ] || { [ -e "$ignore" ] && { [ ! -f "$ignore" ] || [ ! -w "$ignore" ]; }; }; then
-    echo "  NOTE: could not edit .gitignore. Add this line to it yourself: $line" >&2
-    return 0
-  fi
-  if [ -f "$ignore" ] && tr -d '\r' < "$ignore" | grep -qxF -- "$line"; then
-    echo "  skip (already ignored): $rel/"
-    return 0
-  fi
-  # A file with no final newline would otherwise run into the new line.
-  if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore")" ]; then printf '\n' >> "$ignore"; fi
-  printf '%s\n' "$line" >> "$ignore"
-  echo "  wrote: .gitignore (ignores $line)"
-}
-ignore_memory
 
 # --- next steps ------------------------------------------------------------
 quoted_dir=$(printf '%s' "$MEMORY_DIR" | sed "s/'/'\\\\''/g")
