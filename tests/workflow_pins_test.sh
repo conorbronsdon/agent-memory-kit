@@ -2,7 +2,8 @@
 # Supply-chain guard for GitHub Actions. Run: sh tests/workflow_pins_test.sh
 # Every third-party `uses:` under .github/workflows and .github/actions is pinned to
 # a full 40-character commit SHA with its tag in a trailing `# vX.Y.Z` comment, every workflow sets
-# top-level `permissions:` and grants no write scope (no `write-all`, no `<scope>: write`),
+# top-level `permissions:` and grants no write scope (no `write-all`, no `<scope>: write`)
+# except one job-level `contents: write` in release.yml, which creates the release,
 # and Dependabot watches github-actions. The write-scope check reads `<scope>: write` on one
 # line; a value on the next line or behind a YAML tag or anchor is not caught. The test does not check that a SHA is the commit
 # its version comment names; Dependabot maintains that pairing.
@@ -140,9 +141,13 @@ for f in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
   [ -f "$f" ] || continue
   tr -d '\r' <"$f" | has_top_permissions || fail "${f#"$ROOT"/} has no top-level permissions:"
   grants=$(write_grants <"$f")
+  if [ "${f##*/}" = release.yml ] && [ "$grants" = "      contents: write" ]; then
+    # The one grant must belong to the release job, which is the last job in the file.
+    grants=$(sed '/^  release:/,$d' "$f" | write_grants)
+  fi
   [ -z "$grants" ] || fail "${f#"$ROOT"/} grants a write scope:$NL$grants"
 done
-echo "ok - every workflow sets top-level permissions and grants no write scope"
+echo "ok - every workflow sets top-level permissions and grants no write scope except the release job"
 
 test -f "$ROOT/.github/dependabot.yml" || fail ".github/dependabot.yml is missing"
 # Reads dependabot.yml on stdin; succeeds when an uncommented update entry watches github-actions.
