@@ -87,11 +87,14 @@ class ProposalTests(unittest.TestCase):
         result = reopen(("applied", "accepted"), ("test-1", "deferred"))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stderr, "Proposal 2: stale excerpt\n")
+        result = reopen(("applied", "accepted"), ("test-1", " Deferred "))
+        self.assertEqual(result.stderr, "Proposal 2: stale excerpt\n")
         for bad in [[("applied", "accepted")], [("applied", "accepted"), ("test-1", "")],
+                    [("applied", "accepted"), ("test-1", "defered")],
                     [("applied", "accepted"), ("test-1", "deferred"), ("other", "deferred")],
                     [("applied", "accepted"), ("test-1", "deferred"), ("test-1", "accepted")]]:
             with self.subTest(bad=bad):
-                self.assertEqual(reopen(*bad).returncode, 1)
+                self.assertRegex(reopen(*bad).stderr, "^(Expected a readable receipt|The receipt and)")
         receipt.write_text("{}", encoding="utf-8")
         self.assertEqual(self.run_check(path, self.root, "--receipt", receipt).returncode, 1)
 

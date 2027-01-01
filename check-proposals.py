@@ -92,15 +92,18 @@ def check_live(item, root, planned):
     return None
 
 
+DECISIONS = {"accepted", "edited", "rejected", "reviewed", "deferred"}
+
+
 def deferred_ids(path, ids):
     """Ids a previous review put off, from its applied.json receipt."""
     try:
         decisions = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)["decisions"]
-        decided = {d["id"].strip(): d["decision"] for d in decisions}
-        if len(decided) != len(decisions) or not all(map(present, decided.values())):
+        decided = {d["id"].strip(): d["decision"].strip().lower() for d in decisions}
+        if len(decided) != len(decisions) or not DECISIONS.issuperset(decided.values()):
             raise ValueError
     except (ValueError, OSError, RecursionError, KeyError, TypeError, AttributeError):
-        sys.exit("Expected a readable receipt with one decision per proposal id")
+        sys.exit(f"Expected a readable receipt with one decision per proposal id: {', '.join(sorted(DECISIONS))}")
     if set(decided) != ids:
         sys.exit("The receipt and the proposals list different ids")
     return {i for i, decision in decided.items() if decision == "deferred"}

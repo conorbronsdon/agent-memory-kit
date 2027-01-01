@@ -320,7 +320,10 @@ ignore_memory() {
     echo "        then run init.sh again to add it to .gitignore." >&2
     return 0
   fi
-  if ( cd "$TARGET" && git check-ignore -q -- "$rel" 2>/dev/null ); then
+  # Trust an existing rule only from the context's own repo. One from a repo
+  # further up stops applying once the context gets its own `git init`.
+  if ( cd "$TARGET" && prefix=$(git rev-parse --show-prefix 2>/dev/null) &&
+       [ -z "$prefix" ] && git check-ignore -q -- "$rel" 2>/dev/null ); then
     echo "  skip (already ignored): $rel/"
     return 0
   fi

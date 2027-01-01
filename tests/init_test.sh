@@ -112,6 +112,17 @@ run_init "$has" >/dev/null
 assert_eq "$(cat "$has/context/.gitignore")" /memory/ "rerun after untracking did not add the rule"
 echo "ok - existing rules and already tracked stores are respected"
 
+# A rule in a repo above the context is not enough: it stops applying once the
+# context gets its own repo.
+up="$TMP_ROOT/above"; mkdir -p "$up/context"; configure_identity "$up"
+git_env "$up/gitconfig" git -C "$up" init -q
+echo 'memory/' >"$up/.gitignore"
+run_init "$up" >/dev/null
+git_env "$up/gitconfig" git -C "$up/context" init -q
+git_env "$up/gitconfig" git -C "$up/context" add -A
+assert_eq "$(git_env "$up/gitconfig" git -C "$up/context" ls-files -- memory)" "" "a rule above the context left memory/ unprotected"
+echo "ok - a rule in a repo above the context does not replace its own"
+
 # Pattern characters in the folder name match literally, and a store outside
 # the context needs no rule.
 odd="$TMP_ROOT/odd"; mkdir -p "$odd/context"; configure_identity "$odd"
