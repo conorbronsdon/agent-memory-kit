@@ -1,0 +1,62 @@
+# Merging a new dated entry in CHANGELOG.md releases it: this runs the tests,
+# then tags the commit and creates the GitHub release. See docs/releasing.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch: # to try again after merging a fix
+
+permissions:
+  contents: read
+
+# One at a time, so two runs cannot both create the same release.
+concurrency:
+  group: release
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: release # allows only main
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Release the top changelog entry if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 .github/release_notes.py version)
+          [ -n "$version" ] || exit 0
+          tag="v$version"
+          # A late rerun must not release an old version after a newer one.
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:CHANGELOG.md > "$RUNNER_TEMP/main.md"
+          latest=$(python3 .github/release_notes.py version "$RUNNER_TEMP/main.md")
+          if [ "$latest" != "$version" ]; then
+            echo "The top entry on main is no longer a release of $version."
+            exit 0
+          fi
+          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "$tag" <<< "$released"; then
+            echo "$tag is already released."
+            exit 0
+          fi
+          tagged=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" \
+            --jq ".[] | select(.ref == \"refs/tags/$tag\") | .object.sha")
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "$tag already names $tagged."
+            exit 1
+          fi
+          python3 .github/release_notes.py notes > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
