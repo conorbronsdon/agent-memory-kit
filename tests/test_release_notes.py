@@ -26,13 +26,17 @@ class ReleaseNotes(unittest.TestCase):
         _, notes = release_notes.read("## 1.2.0 (2027-03-01)\n\nNewer.\n\n## 1.1.0\n\nNew.\n\n" + OLD)
         self.assertTrue(notes.endswith(f"{COMPARE}v1.0.0...v1.2.0\n"))
 
+    def test_other_headings_do_not_start_an_entry(self):
+        version, notes = release_notes.read("## Unreleased\n\nSoon.\n\n## 1.1.0 (2027-02-01)\n\nNew.\n\n## Notes\n\nMore.\n\n" + OLD)
+        self.assertEqual(version, "1.1.0")
+        self.assertTrue(notes.startswith("New.\n\n## Notes\n\nMore.\n\n### Already"))
+
     def test_the_first_entry_has_no_compare_link(self):
         self.assertNotIn("/compare/", release_notes.read(OLD)[1])
 
     def test_anything_else_is_not_released(self):
         for top, reason in [
             ("## 1.1.0\n\nSoon.\n\n", "1.1.0 has no date"),
-            ("## Unreleased\n\nSoon.\n\n", "Unreleased is not a version"),
             ("## 1.1.0 (2027-02-01)\n\n", "1.1.0 has no notes"),
         ]:
             with self.subTest(top=top):

@@ -3,7 +3,7 @@
     python3 .github/release_notes.py version [CHANGELOG]   prints it, or nothing
     python3 .github/release_notes.py notes [CHANGELOG]     prints the release notes
 
-The top entry is a release when it has a date: `## 1.0.2 (2027-01-15)`.
+The top version is a release when it has a date: `## 1.0.2 (2027-01-15)`.
 See docs/releasing.md.
 """
 import re
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 REPO = "https://github.com/conorbronsdon/agent-memory-kit"
-HEADING = re.compile(r"^## (\S+)(?: \((\d{4}-\d{2}-\d{2})\))?[ \t]*$", re.M)
+HEADING = re.compile(r"^## (\d+\.\d+\.\d+)(?: \((\d{4}-\d{2}-\d{2})\))?[ \t]*$", re.M)
 STEPS = """\
 ### Already using the kit?
 
@@ -44,8 +44,6 @@ def read(text):
         return "", "the changelog has no entries"
     top = headings[0]
     version = top[1]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        return "", f"{version} is not a version"
     if not top[2]:
         return "", f"{version} has no date"
     entry = text[top.end():headings[1].start() if len(headings) > 1 else len(text)].strip()

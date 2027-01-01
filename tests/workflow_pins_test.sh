@@ -141,8 +141,10 @@ for f in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
   [ -f "$f" ] || continue
   tr -d '\r' <"$f" | has_top_permissions || fail "${f#"$ROOT"/} has no top-level permissions:"
   grants=$(write_grants <"$f")
-  # Six spaces: a job's own permission, not the whole workflow's.
-  [ "${f##*/}" != release.yml ] || [ "$grants" != "      contents: write" ] || continue
+  if [ "${f##*/}" = release.yml ] && [ "$grants" = "      contents: write" ]; then
+    # The one grant must belong to the release job, which is the last job in the file.
+    grants=$(sed '/^  release:/,$d' "$f" | write_grants)
+  fi
   [ -z "$grants" ] || fail "${f#"$ROOT"/} grants a write scope:$NL$grants"
 done
 echo "ok - every workflow sets top-level permissions and grants no write scope except the release job"

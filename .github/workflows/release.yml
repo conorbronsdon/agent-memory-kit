@@ -59,4 +59,4 @@ jobs:
           fi
           python3 .github/release_notes.py notes > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+            --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
