@@ -21,12 +21,22 @@ Resolve `$MEMORY_DIR` once for this session. From the context root run `sh .agen
 
 ## 2. Load the artifact
 
-Read `proposals.json` and `REPORT.md`. Stop if either is missing or the directory already has an `applied.json` receipt. Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched.
+Read `proposals.json` and `REPORT.md`. Stop if either is missing.
+
+If the directory already has an `applied.json` receipt, this pass was reviewed before. Check in this order:
+
+1. If the receipt has uncommitted changes, or was never committed, stop and surface it: an earlier apply did not finish.
+2. If a proposal has no decision, or one other than `accepted`, `edited`, `rejected`, `reviewed` or `deferred`, agree with the user what it means and correct the receipt. Never assume a proposal is finished.
+3. If no id is `deferred`, say the pass is finished and stop.
+4. Otherwise tell the user how many are left and **reopen** the pass: walk only the `deferred` ids in step 4 and never reapply the others.
+
+Confirm `$MEMORY_DIR` (the store containing `.dreams/`) is the root of its own local Git checkout. Record the current HEAD and status before editing. Leave unrelated changes untouched.
 
 Set `DREAM_DIR="$DREAMS_ROOT/$TS"`. Before any edits run
 `python3 .agent-memory-kit/check-proposals.py "$DREAM_DIR/proposals.json" --memory-dir "$MEMORY_DIR"`
-from the context root. Without Python 3.9+ use the manual checks in
-`.agent-memory-kit/curation.md`. Stop on conflicts and preserve the original pass.
+from the context root. When reopening, add `--receipt "$DREAM_DIR/applied.json"`, so proposals that were
+already applied are not reported as conflicts. Without Python 3.9+ use the manual checks in
+`.agent-memory-kit/curation.md`, and when reopening compare only the `deferred` proposals with the store. Stop on conflicts and preserve the original pass.
 Confirm the evidence actually supports the proposed action. Recheck targets
 immediately before each edit, including after any earlier archive or index change.
 If a previous action already resolved an item, identify it and defer it.
@@ -34,7 +44,7 @@ If a previous action already resolved an item, identify it and defer it.
 Before the first accepted edit, commit the current text of every file this pass
 could change. Otherwise a revert cannot restore a note that was never committed,
 and `git mv` refuses to archive it. Set the Bash array `at_risk` to the targets
-of all non-flag proposals, `MEMORY.md`, `ARCHIVE.md` and any note whose links an
+of all non-flag proposals you will walk, `MEMORY.md`, `ARCHIVE.md` and any note whose links an
 archive would rewrite. Tell the user if this makes a commit, and use the new HEAD
 as the starting state.
 
@@ -127,13 +137,15 @@ d. On **Edit then accept**: show the revised diff and recheck the excerpt before
 
 e. On **Reject**: skip, log as `rejected`.
 
-f. On **Skip rest**: break, log remaining as `deferred`.
+f. On **Skip rest**: break, log remaining as `deferred`. Tell the user that `/dream-apply {TS}` picks them up later.
 
 ## 5. Write `applied.json`
 
 ```json
 { "applied_at": "{ISO}", "decisions": [ {"id": "rot-001", "decision": "accepted"} ] }
 ```
+
+Give every proposal in the pass exactly one decision: `accepted`, `edited`, `rejected`, `reviewed` (an acknowledged flag) or `deferred`. Write them exactly like that, because the checker rejects any other word. When reopening, change only the decisions you just reviewed, keep the rest as they were and set `applied_at` to now. The earlier version stays in Git history.
 
 ## 6. Commit to memory git
 
@@ -145,7 +157,7 @@ git --literal-pathspecs -C "$MEMORY_DIR" commit --only -m "dream-apply($TS): N a
 git -C "$MEMORY_DIR" rev-parse HEAD
 ```
 
-Commit `applied.json` even if nothing was accepted, so the audit trail is complete.
+Commit `applied.json` even if nothing was accepted, so the audit trail is complete. In the message, count only the decisions made in this session.
 
 ## 7. Final summary
 
